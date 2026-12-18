@@ -1,11 +1,9 @@
 # Deployment and maintenance
 
-The [deployment audit fixes](deployment-audit-fixes.md) describe the current
-blue/green application release, restricted CI identity, backup schedule, resource
-budgets and monitoring. They supersede the original rebuild-and-restart deployment
-steps below; the database recovery and privilege guidance still applies.
+The [deployment audit fixes](deployment-audit-fixes.md) explain the original
+blue/green release design, restricted CI identity and backup schedule.
 
-Verified on 10 September 2026. This is a shared Hetzner VPS: scope Docker work
+This is a shared Hetzner VPS. Scope Docker work
 to this project's services and volumes; other applications run on the host.
 
 ## Production
@@ -13,10 +11,33 @@ to this project's services and volumes; other applications run on the host.
 - SSH: `root@ura.design`.
 - Checkout: `/var/www/ura-prototype/uradotdesign`.
 - Compose: `docker-compose.prod.yml`, project `uradotdesign`.
-- Host Nginx proxies the website to `127.0.0.1:4321` and CMS to `127.0.0.1:8055`.
-- Containers: `uradotdesign-astro-1`, `directus_cms`, `directus_postgres`, `ura_redis`.
-- CI verifies main commits and deploys the exact passing SHA. PRs only verify.
-- Secrets stay in the server `.env`; never commit it or its backups.
+- Nginx uses the active Astro slot on loopback port 4322 or 4323 and the CMS on 8055.
+- Containers include `ura_astro_4322`, `ura_astro_4323`, `directus_cms`, `directus_postgres` and `ura_redis`.
+- Use `/var/lib/ura-deploy/active-port`, `active-revision` and `/etc/nginx/conf.d/ura-upstream.conf` to identify the live release. A failed release can leave the checkout ahead of the serving revision.
+- Keep runtime secrets in the server `.env` and its private backups.
+
+### Release procedure
+
+PRs run checks without production credentials. On a push to main, the deploy job
+downloads the verified extension bundles by artifact ID, builds the patched CMS
+image, requests a fresh class manifest and builds the Astro image. It checks the
+main revision again before streaming both images via the restricted SSH account.
+If the three-day artifact has expired, rerun all jobs on the current main revision.
+
+The root-owned helpers are installed separately. Merging changes to `ops/` does
+not replace them. Before installing a reviewed `ops/ura-deploy.sh`, verify the
+active port, revision and upstream agree, retain a private copy of the current
+helper, and install the new file as root with mode 0750 at
+`/usr/local/sbin/ura-deploy` between releases. The script expects an initialized
+two-slot deployment. If rollback cannot reload Nginx, keep both containers
+running until the upstream, live traffic and state files have been reconciled.
+Website rollback does not revert CMS migrations or database changes.
+
+Restrict the GitHub production environment to the main branch and protect
+changes to main and workflow files. A branch guard inside a workflow cannot
+enforce this policy against changes to that same workflow. The scheduled check
+requests a run every 15 minutes. Runs have been hours apart in practice.
+Use an independent monitor if a 15-minute detection interval is required.
 
 Use `docker compose -f docker-compose.prod.yml ...` from the checkout. Never
 use `down -v`: it removes persistent content. PostgreSQL 18's data directory is
@@ -93,22 +114,21 @@ Use Node 24, `npm ci`, `npm run lint`, `npm test`, `npm run build`, and
 `npm run build:extensions`. Extension lockfiles are committed; only the built
 `dist` directory and extension manifest belong in the Directus extensions volume.
 Do not copy extension `node_modules` into the production volume.
-Deployment runs `bash scripts/install-directus-extensions.sh directus_cms` in a
-disposable Node 24 container, installs only manifests/bundles, and restarts the
-CMS. Existing server dependency folders and unrelated extensions are preserved.
+The VPS copies the bundles from the CMS image when tracked backend inputs change.
+CI audits all three lockfiles and checks SDK exports, theme links and bundle
+contents. See [extension compatibility](directus-ui-patch.md).
 
-Astro 7 explicitly keeps `compressHTML: true` to preserve prior whitespace
-behavior. TypeScript stays on 6 until Astro/Volar support the TypeScript 7 API.
-The initial upgrade retained four Unhead development dependency findings.
-The later compatibility-tested 2.1.17 peer override resolves them in both Ura
-extensions without changing their deployed JavaScript bundles. All three npm
-audits now pass; CI also checks SDK exports, head-link behavior and bundle
-boundaries. See [the exact scope and upgrade notes](directus-ui-patch.md).
+Astro uses filesystem sessions. Its optional unstorage 1.17.6 Redis driver
+declares an older client peer. A version-specific override shares the site's
+ioredis 6 client. The Redis integration tests exercise the driver's read,
+write, scan and removal operations. Recheck this override on the next upgrade.
 
-PostgreSQL 18.6 and Redis 8.2.9 are security updates within the existing version
-families. Production has only `plpgsql`, B-tree indexes and no replication slots;
-the extension-specific reindex/configuration steps in the PostgreSQL release
-notes do not apply. Check again if database extensions change.
+The Compose files pin PostgreSQL 18.7 and Redis 8.2.13. A change to these files
+triggers a backup and backend update. Allow for CMS downtime and check the
+[PostgreSQL migration notes](https://www.postgresql.org/docs/release/18.7/)
+before rollout. On 18 December 2026 the production catalog contained only
+B-tree application indexes, no bpchar index columns and only plpgsql.
+Backups use full logical dumps and a restore test.
 
 ## Directus 12 and licensing
 

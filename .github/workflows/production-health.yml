@@ -1,34 +1,57 @@
 name: Production health
+
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
-permissions:
-  contents: read
+
+permissions: {}
+
 concurrency:
   group: production-health
   cancel-in-progress: false
+
 jobs:
   health:
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
     environment: production
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: Check public HTTPS and content from outside the VPS
+      - name: Verify public HTTPS, page languages and CMS responses
+        shell: bash
         run: |
           set -euo pipefail
-          for url in https://ura.design/en https://ura.design/de https://www.ura.design/en https://cms.ura.design/server/ping https://cms.ura.design/items/site_settings?fields=id; do
-            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 20 "$url" >/dev/null
+          fetch() {
+            curl --fail --silent --show-error --location --proto '=https' \
+              --retry 2 --retry-all-errors --connect-timeout 5 --max-time 15 "$1"
+          }
+          for url in https://ura.design/en https://ura.design/de https://www.ura.design/en; do
+            echo "Checking $url"
+            body=$(fetch "$url")
+            grep -Fq "<html lang=\"${url##*/}\"" <<< "$body"
           done
+          echo 'Checking Directus ping and public settings'
+          [[ "$(fetch https://cms.ura.design/server/ping)" == pong ]]
+          fetch 'https://cms.ura.design/items/site_settings?fields=id' | \
+            jq -e '.data.id != null' >/dev/null
+
       - name: Check backup age, restore verification, containers, flows and certificate expiry
+        if: ${{ !cancelled() }}
+        shell: bash
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
+          set -euo pipefail
           umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -o BatchMode=yes -o ConnectTimeout=15 "$SSH_USER@$SSH_HOST" health
+          work=$(mktemp -d "$RUNNER_TEMP/health.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s\n' "${SSH_PRIVATE_KEY:?}" > "$work/key"
+          printf '%s\n' "${SSH_KNOWN_HOSTS:?}" > "$work/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          ssh -i "$work/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$work/known_hosts" -o BatchMode=yes -o ConnectTimeout=15 \
+            "${SSH_USER:?}@${SSH_HOST:?}" health

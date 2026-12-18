@@ -6,18 +6,18 @@ A multilingual website built with **Astro 7** (SSR) and **Directus CMS**, featur
 
 | Component | Technology                |
 | --------- | ------------------------- |
-| Frontend  | Astro 7.3.2 (SSR mode)    |
-| Styling   | TailwindCSS 4.3.3         |
-| CMS       | Directus 12.3.1          |
-| Database  | PostgreSQL 18.6 (alpine)  |
-| Cache     | Redis 8.2.9 (alpine)      |
+| Frontend  | Astro 7.5.2 (SSR mode)    |
+| Styling   | TailwindCSS 4.3.5         |
+| CMS       | Directus 12.5.0          |
+| Database  | PostgreSQL 18.7 (alpine)  |
+| Cache     | Redis 8.2.13 (alpine)     |
 | Language  | TypeScript 6.0.3          |
-| SDK       | @directus/sdk 25.0.1      |
+| SDK       | @directus/sdk 27.2.0      |
 | i18n      | English (en), German (de) |
 
 ## Prerequisites
 
-- **Node.js 24** (CI and Docker); minimum 22.12.0
+- **Node.js 24.24.0** for parity with CI and Docker
 - **Docker** & **Docker Compose**
 - **Git**
 
@@ -146,7 +146,7 @@ GitHub Actions verifies each main commit, deploys that exact commit over SSH,
 and checks English/German content routes. See [the maintenance runbook](docs/operations.md)
 for backups, the website credential rollout, rollback, and Directus 12 licensing.
 
-Directus 12.3.1 uses the issued Open Innovation Grant via the private server
+Directus 12.5.0 uses the issued Open Innovation Grant via the private server
 environment. Compose builds a small, checksum-guarded correction to its native
 block picker; see [Directus image and toolchain upgrades](docs/directus-ui-patch.md).
 TypeScript remains on 6 because Astro's checker requires its

@@ -44,14 +44,9 @@ Routine upgrades to an existing production database should use the specific revi
 
 GitHub Actions verifies the exact commit, then fast-forwards the VPS to that SHA. It generates the current CMS class manifest inside Directus and sends only class tokens to Docker as a build secret. A content-derived hash invalidates the build cache when only CMS classes change.
 
-Equivalent build commands from the server checkout:
-
-```sh
-bash scripts/prepare-cms-css.sh directus_cms
-docker compose -f docker-compose.prod.yml build \
-  --build-arg CMS_CLASSES_SHA256="$(sha256sum .cms-build/classes.html | cut -d ' ' -f1)" astro
-docker compose -f docker-compose.prod.yml up -d --wait --wait-timeout 240
-```
+The VPS receives images from CI. Running Compose against the entire project
+would start a separate Astro service outside the active Nginx slot. Follow the
+[release procedure](operations.md#release-procedure) for production.
 
 Local and pull-request builds use the committed `src/styles/cms-classes.generated.html` baseline without requiring production credentials. Production requires a fresh manifest. Do not add credentials as Docker build arguments or commit `.cms-build`.
 

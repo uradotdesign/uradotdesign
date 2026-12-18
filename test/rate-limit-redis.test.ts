@@ -1,8 +1,28 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import Redis from 'ioredis';
 import { RATE_LIMIT_SCRIPT } from '../src/lib/http.ts';
+
+// Astro's storage adapter still declares an optional ioredis 5 peer. Check
+// the shared client override against the adapter resolved by Astro itself.
+test('Astro storage supports the application Redis client', {
+  skip: !process.env.REDIS_TEST_URL,
+}, async () => {
+  const fromAstro = createRequire(import.meta.resolve('astro/package.json'));
+  const redisDriver = fromAstro('unstorage/drivers/redis');
+  const storage = redisDriver({ url: process.env.REDIS_TEST_URL, base: randomUUID() });
+  try {
+    await storage.setItem('sample', 'value', { ttl: 60 });
+    assert.equal(await storage.getItem('sample'), 'value');
+    assert.deepEqual(await storage.getKeys(), ['sample']);
+    await storage.removeItem('sample');
+    assert.equal(await storage.hasItem('sample'), false);
+  } finally {
+    await storage.dispose();
+  }
+});
 
 test('real Redis rate windows are atomic, expire, and repair orphaned counters', {
   skip: !process.env.REDIS_TEST_URL,
