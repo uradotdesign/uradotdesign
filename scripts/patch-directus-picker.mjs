@@ -4,27 +4,35 @@ import { readFile, readdir, writeFile, unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Directus 12.5.0 list-m2a.vue gates the Create New menu on the
+// Directus 12.7.0 list-m2a.vue gates the Create New menu on the
 // permission-filtered createCollections but still renders allowedCollections
 // instead of it. Fail closed on a different upstream build; review/remove on
 // every upgrade.
-export const ORIGINAL_NAME = 'index.B2vK2xV1.entry.js';
+export const ORIGINAL_NAME = 'index.SSmSJQKg.entry.js';
+export const ROUTER_NAME = 'router-BUA4W3VI.js';
+const ENTRY_SHA = 'f4fadb304db29572e6572d3475cded2e2a5dbeca5b28dcede3a7a2438b7b4387';
 export function patchedAssetName(name) {
   // Directus's extension resolver requires exactly eight hash characters.
-  const pattern = /([.-])[A-Za-z0-9_-]{8}(\.entry)?\.js$/;
+  // The 12.7 build also emits a nine-character hash on a non-entry chunk.
+  const pattern = name.endsWith('.entry.js')
+    ? /(\.)[A-Za-z0-9_-]{8}(\.entry)\.js$/
+    : /([.-])[A-Za-z0-9_-]{8,9}\.js$/;
   assert.ok(pattern.test(name), `Unreviewed asset naming convention: ${name}`);
   const hash = createHash('sha256').update(`ura-m2a1:${name}`).digest('base64url').slice(0, 8);
-  return name.replace(pattern, (_, separator, entry = '') => `${separator}${hash}${entry}.js`);
+  return name.replace(pattern, (_, separator) => `${separator}${hash}${name.endsWith('.entry.js') ? '.entry' : ''}.js`);
 }
 export const PATCHED_NAME = patchedAssetName(ORIGINAL_NAME);
-export const ORIGINAL_SHA = '67281da2f38d3425140b0154dd3b131855b40437800dbd73404b3f1bd15f5115';
-const PATCHED_SHA = 'dd5adb938f2349ba2e99cf707d83e5577b9747fdd5ed4f444664b5380edf4c01';
-const BEFORE = 'he(_.value,e=>(h(),y(Qg,{key:e.collection,clickable:``,disabled:K(dg)(e),onClick:n=>pe(e.collection)';
-const AFTER = BEFORE.replace('he(_.value', 'he(De.value');
+export const PATCHED_ROUTER = patchedAssetName(ROUTER_NAME);
+const ROUTER_SHA = '95417cb9144d81727b879ae6f6daa9fdc0eaa4b1abc8fb9c02c514d6be81160d';
+const PATCHED_SHA = '396a44e8d35b72b28ffaaa8a2c8ce4f92d21832b6855735bdf222bbb45bb8351';
+// Ee is the createAllowed filter used by the menu guard. Match the create
+// callback as well, since Add Existing uses the same unfiltered list.
+const BEFORE = 'he(h.value,e=>(y(),S(qd,{key:e.collection,clickable:``,disabled:q(Bu)(e),onClick:n=>pe(e.collection)';
+const AFTER = BEFORE.replace('he(h.value', 'he(Ee.value');
 const sha = source => createHash('sha256').update(source).digest('hex');
 
 export function patchPicker(source) {
-  assert.equal(sha(source), ORIGINAL_SHA, 'Unreviewed Directus app bundle; review the upstream picker fix before upgrading.');
+  assert.equal(sha(source), ROUTER_SHA, 'Unreviewed Directus app bundle; review the upstream picker fix before upgrading.');
   assert.equal(source.split(BEFORE).length - 1, 1, 'Expected exactly one Create New loop.');
   const patched = source.replace(BEFORE, AFTER);
   assert.equal(sha(patched), PATCHED_SHA);
@@ -43,9 +51,12 @@ async function filesIn(directory) {
 
 export async function patchApp(appDirectory) {
   const pkg = JSON.parse(await readFile(join(appDirectory, 'package.json'), 'utf8'));
-  assert.equal(pkg.version, '18.1.0', 'Unreviewed @directus/app version; expected the package shipped in Directus 12.5.0.');
+  assert.equal(pkg.version, '19.2.0', 'Unreviewed @directus/app version; expected the package shipped in Directus 12.7.0.');
   const dist = join(appDirectory, 'dist');
-  const original = join(dist, 'assets', ORIGINAL_NAME);
+  const entry = await readFile(join(dist, 'assets', ORIGINAL_NAME), 'utf8');
+  assert.equal(sha(entry), ENTRY_SHA, 'Unreviewed Studio entry bundle.');
+  assert.ok(entry.includes(ROUTER_NAME), 'Missing Studio router import.');
+  const original = join(dist, 'assets', ROUTER_NAME);
   const patched = patchPicker(await readFile(original, 'utf8'));
   const files = await filesIn(dist);
   // Rename every JS chunk, not only the entry: cached chunks can import the
@@ -55,6 +66,7 @@ export async function patchApp(appDirectory) {
     return [name, patchedAssetName(name)];
   });
   assert.ok(names.some(([before, after]) => before === ORIGINAL_NAME && after === PATCHED_NAME));
+  assert.equal(new Set(names.map(([, name]) => name)).size, names.length, 'Conflicting chunk names.');
   const replaceNames = source => names.reduce((text, [before, after]) => text.replaceAll(before, after), source);
   const writes = [];
   for (const path of files) {
@@ -71,7 +83,7 @@ export async function patchApp(appDirectory) {
     for (const suffix of ['.gz', '.br']) await unlink(path + suffix).catch(error => { if (error.code !== 'ENOENT') throw error; });
     if (destination !== path) await unlink(path);
   }
-  console.log(`Directus 12.5.0 picker patched; ${writes.length} files updated and ${names.length} JS chunk URLs refreshed.`);
+  console.log(`Directus 12.7.0 picker patched; ${writes.length} files updated and ${names.length} JS chunk URLs refreshed.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
