@@ -5,108 +5,160 @@ on:
     branches: [main]
   pull_request:
 
-# Cancel superseded PR checks, but let production deployments finish.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Least privilege: jobs only need to read the repo.
 permissions:
   contents: read
 
+env:
+  ASTRO_TELEMETRY_DISABLED: '1'
+  NPM_CONFIG_AUDIT: 'false' # Run explicit audits once per lockfile below.
+  NPM_CONFIG_FUND: 'false'
+
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      bundles: ${{ steps.bundles.outputs.artifact-id }}
     services:
       redis:
-        image: redis:8.2.9-alpine
+        image: redis:8.2.13-alpine@sha256:c2f846a0f0768d6b8049518442de3de14b71e07e12a1450fcb2573602ac0dcf3
         ports:
           - 6379:6379
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Keep CI aligned with the Node 24 production Docker image.
-          node-version: 24
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            directus-extensions/*/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Check operational scripts and delayed monitoring
+      - name: Check operational scripts and production configuration
+        env:
+          LICENSE_KEY: ci-placeholder
+          ADMIN_PASSWORD: ci-placeholder
+          KEY: ci-placeholder
+          SECRET: ci-placeholder
+          ADMIN_EMAIL: admin@example.invalid
+          OPENWEATHER_API_KEY: ''
+          EMAIL_SMTP_HOST: ''
+          EMAIL_SMTP_USER: ''
+          EMAIL_SMTP_PASSWORD: ''
         run: |
-          bash -n ops/ura-backup.sh ops/ura-deploy.sh
-          python3 -m py_compile ops/ura-health.py ops/ura-recovery-test.py
+          for script in ops/*.sh scripts/*.sh; do bash -n "$script"; done
+          python3 -m py_compile ops/*.py
           python3 -m unittest discover -s ops -p 'test_*.py'
+          docker compose -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.yml config --quiet
 
-      - name: Test
-        run: npm test
+      - name: Check peer dependencies and audit all lockfiles
+        run: |
+          for package in . directus-extensions/*/; do
+            npm --prefix "$package" ls --all --package-lock-only >/dev/null
+            npm --prefix "$package" audit --audit-level=low
+          done
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
         env:
           REDIS_TEST_URL: redis://127.0.0.1:6379
 
       - name: Build Directus extensions from lockfiles
         run: npm run build:extensions
 
-      - name: Audit all dependency trees
+      - name: Verify both Docker builds without production credentials
+        if: github.event_name == 'pull_request'
         run: |
-          npm audit --audit-level=low
-          npm --prefix directus-extensions/ura-interfaces audit --audit-level=low
-          npm --prefix directus-extensions/panel-external-embed audit --audit-level=low
+          docker build -f Dockerfile.directus -t ura-directus:12.5.0-ura.1 .
+          docker build --build-arg RELEASE_ID="$GITHUB_SHA" -t "ura-astro:$GITHUB_SHA" .
+          docker run --rm --network none "ura-astro:$GITHUB_SHA" node --check dist/server/entry.mjs
 
-      - name: Build and verify the pinned Directus UI correction
-        run: docker build -f Dockerfile.directus -t ura-directus:12.5.0-ura.1 .
-
-      - name: Build (includes astro check)
+      # The PR Docker build already runs the Astro and CSS checks.
+      - name: Check Astro and CSS before promotion
+        if: github.event_name == 'push'
         run: npm run build
         env:
-          # SSR build does not call the CMS, but config.ts reads these; provide
-          # harmless defaults so nothing throws during the build.
           DIRECTUS_URL: http://localhost:8055
           PUBLIC_DIRECTUS_URL: http://localhost:8055
+
+      - name: Preserve verified extension bundles for this push
+        id: bundles
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extensions-${{ github.run_attempt }}
+          path: directus-extensions/*/dist/**
+          if-no-files-found: error
+          retention-days: 3
 
   deploy:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     environment: production
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci && npm run build:extensions
-      - name: Configure restricted deployment connection
+          persist-credentials: false
+      - name: Require the verified artifact ID
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          BUNDLES: ${{ needs.verify.outputs.bundles }}
+        run: test -n "$BUNDLES"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.bundles }}
+          merge-multiple: true
+          path: directus-extensions
+      - name: Verify bundles and build the patched CMS image
         run: |
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          test -s ~/.ssh/id_ed25519 && test -s ~/.ssh/known_hosts
-      - name: Build production images once and deploy those exact images
+          test -s directus-extensions/panel-external-embed/dist/index.js
+          test -s directus-extensions/ura-interfaces/dist/app.js
+          test -s directus-extensions/ura-interfaces/dist/api.js
+          docker build -f Dockerfile.directus -t ura-directus:12.5.0-ura.1 .
+
+      - name: Build and ship release images with the current CMS class manifest
+        shell: bash
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p .cms-build
-          ssh -o BatchMode=yes "$SSH_USER@$SSH_HOST" manifest > .cms-build/classes.html
-          test -s .cms-build/classes.html
-          docker build --secret id=cms-classes,src=.cms-build/classes.html \
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/release.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s\n' "${SSH_PRIVATE_KEY:?}" > "$work/key"
+          printf '%s\n' "${SSH_KNOWN_HOSTS:?}" > "$work/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          remote=(ssh -i "$work/key" -o IdentitiesOnly=yes -o BatchMode=yes
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$work/known_hosts"
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4
+            "${SSH_USER:?}@${SSH_HOST:?}")
+          "${remote[@]}" manifest > "$work/classes.html"
+          test -s "$work/classes.html"
+          docker build --secret "id=cms-classes,src=$work/classes.html" \
             --build-arg REQUIRE_CMS_CLASSES=true \
-            --build-arg CMS_CLASSES_SHA256="$(sha256sum .cms-build/classes.html | cut -d ' ' -f1)" \
+            --build-arg CMS_CLASSES_SHA256="$(sha256sum "$work/classes.html" | cut -d ' ' -f1)" \
             --build-arg RELEASE_ID="$GITHUB_SHA" -t "ura-astro:$GITHUB_SHA" .
-          docker build -f Dockerfile.directus -t ura-directus:12.5.0-ura.1 .
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::main changed during verification. Only the latest commit may deploy."
+            exit 1
+          fi
           docker save "ura-astro:$GITHUB_SHA" ura-directus:12.5.0-ura.1 | gzip -1 | \
-            ssh -o BatchMode=yes "$SSH_USER@$SSH_HOST" "deploy $GITHUB_SHA"
+            "${remote[@]}" "deploy $GITHUB_SHA"
