@@ -14,3 +14,10 @@ dist
 !directus-extensions/*/dist/**
 .astro
 .cms-build
+
+.qa-results
+playwright-report
+test-results
+backups
+data
+**/__pycache__
