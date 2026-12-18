@@ -79,7 +79,7 @@ jobs:
       - name: Verify both Docker builds without production credentials
         if: github.event_name == 'pull_request'
         run: |
-          docker build -f Dockerfile.directus -t ura-directus:12.5.0-ura.1 .
+          docker build -f Dockerfile.directus -t ura-directus:12.7.0-ura.1 .
           docker build --build-arg RELEASE_ID="$GITHUB_SHA" -t "ura-astro:$GITHUB_SHA" .
           docker run --rm --network none "ura-astro:$GITHUB_SHA" node --check dist/server/entry.mjs
 
@@ -128,7 +128,7 @@ jobs:
           test -s directus-extensions/panel-external-embed/dist/index.js
           test -s directus-extensions/ura-interfaces/dist/app.js
           test -s directus-extensions/ura-interfaces/dist/api.js
-          docker build -f Dockerfile.directus -t ura-directus:12.5.0-ura.1 .
+          docker build -f Dockerfile.directus -t ura-directus:12.7.0-ura.1 .
 
       - name: Build and ship release images with the current CMS class manifest
         shell: bash
@@ -160,5 +160,5 @@ jobs:
             echo "::error::main changed during verification. Only the latest commit may deploy."
             exit 1
           fi
-          docker save "ura-astro:$GITHUB_SHA" ura-directus:12.5.0-ura.1 | gzip -1 | \
+          docker save "ura-astro:$GITHUB_SHA" ura-directus:12.7.0-ura.1 | gzip -1 | \
             "${remote[@]}" "deploy $GITHUB_SHA"
