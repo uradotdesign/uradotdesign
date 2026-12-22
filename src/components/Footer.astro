@@ -6,6 +6,8 @@ import {
   getHeaderSettings,
   getFooterSettings,
   getAssetUrl,
+  buildAssetSrcSet,
+  getOptimizedAssetUrl,
 } from "../lib/directus";
 import { getCurrentLanguage, getLocalizedField } from "../lib/i18n";
 import { t, getUI } from "../lib/translations";
@@ -196,12 +198,12 @@ const copyrightText = localized("copyright_text");
     <!-- Light theme background -->
     <div
       class="footer-bg-light absolute inset-0"
-      style={
-        bgImageLight
-          ? `background-image: url('${bgImageLight}'); background-size: cover; background-position: bottom;`
-          : ""
-      }
     >
+      {bgImageLight && (
+        <img src={getOptimizedAssetUrl(bgImageLight, { width: 1600 })}
+          srcset={buildAssetSrcSet(bgImageLight)} sizes="100vw" alt=""
+          class="absolute inset-0 w-full h-full object-cover object-bottom" loading="lazy" decoding="async" />
+      )}
       {bgImageLight && (
         <div
           class="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-[#fafafa] via-[#fafafaE6] to-transparent"
@@ -212,12 +214,12 @@ const copyrightText = localized("copyright_text");
     <!-- Dark theme background -->
     <div
       class="footer-bg-dark absolute inset-0"
-      style={
-        bgImageDark
-          ? `background-image: url('${bgImageDark}'); background-size: cover; background-position: bottom;`
-          : ""
-      }
     >
+      {bgImageDark && (
+        <img src={getOptimizedAssetUrl(bgImageDark, { width: 1600 })}
+          srcset={buildAssetSrcSet(bgImageDark)} sizes="100vw" alt=""
+          class="absolute inset-0 w-full h-full object-cover object-bottom" loading="lazy" decoding="async" />
+      )}
       {bgImageDark && (
         <div
           class="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-[#0c111d] via-[#0c111de6] to-transparent"
@@ -469,11 +471,11 @@ const copyrightText = localized("copyright_text");
     opacity: 1;
   }
   :global(html:not(.dark)) .footer-bg-dark {
-    opacity: 0;
+    display: none;
   }
 
   :global(html.dark) .footer-bg-light {
-    opacity: 0;
+    display: none;
   }
   :global(html.dark) .footer-bg-dark {
     opacity: 1;

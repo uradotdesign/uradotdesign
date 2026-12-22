@@ -181,12 +181,13 @@ const allServices = await Promise.all(
               <a
                 href={`/${currentLang}/${service.slug}`}
                 class:list={[
-                  "service-tab group flex items-center gap-0 md:gap-4 py-3 md:py-4 transition-all duration-300 relative shrink-0",
+                  "service-tab group flex items-center gap-0 md:gap-4 py-3 md:py-4 relative shrink-0",
                   index === 0 ? "pl-0 pr-3 md:pr-6" : index === allServices.length - 1 ? "pl-3 md:pl-6 pr-0" : "px-3 md:px-6",
                   isActive
                     ? "text-foreground font-medium opacity-100"
-                    : "text-foreground font-normal opacity-40 hover:opacity-70",
+                    : "text-[var(--color-muted-foreground)] font-normal hover:text-[var(--color-foreground)]",
                 ]}
+                aria-current={isActive ? 'page' : undefined}
                 data-active={isActive}
                 data-color={service.colorAccent}
                 style={`--tab-accent: ${service.colorAccent || currentService.colorAccent || "#10b981"}`}

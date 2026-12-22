@@ -28,6 +28,13 @@ def inspect_flows(output, state_dir='/var/lib/ura-monitor'):
         start -= datetime.timedelta(minutes=5)
         sql = """SELECT json_build_object(
           'through', now(),
+          'scheduler_recent', EXISTS (SELECT 1 FROM directus_activity WHERE collection='directus_flows'
+            AND action='run' AND item='ec86d49a-fb3c-4d9e-aa74-6e94fe778271'
+            AND timestamp > now() - interval '5 minutes'),
+          'overdue', EXISTS (
+            SELECT 1 FROM pages WHERE status='draft' AND publish_at < now() - interval '5 minutes'
+            UNION ALL SELECT 1 FROM posts WHERE status='draft' AND publish_at < now() - interval '5 minutes'
+            UNION ALL SELECT 1 FROM case_studies WHERE status='draft' AND publish_at < now() - interval '5 minutes'),
           'active', (SELECT coalesce(json_agg(id), '[]') FROM directus_flows WHERE status='active'),
           'errors', (SELECT coalesce(json_agg(r.id), '[]') FROM directus_revisions r
             JOIN directus_activity a ON a.id=r.activity
@@ -40,6 +47,10 @@ def inspect_flows(output, state_dir='/var/lib/ura-monitor'):
         if through.tzinfo is None or through < start:
             raise ValueError('Invalid database inspection timestamp')
         failures = [name + ' flow is missing or inactive' for flow_id, name in REQUIRED_FLOWS.items() if flow_id not in data['active']]
+        if not data['scheduler_recent']:
+            failures.append('No publishing scheduler heartbeat in five minutes')
+        if data['overdue']:
+            failures.append('Scheduled content is more than five minutes overdue')
         unseen = set(data['errors']) - set(previous.get('seen_errors', []))
         if unseen:
             failures.append(f'{len(unseen)} CMS flow execution(s) ended with a failed operation since the previous inspection')

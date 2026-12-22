@@ -247,8 +247,8 @@ services:
       # Optional: set REDIS_PASSWORD in .env to enable authentication. When set,
       # also point the app (REDIS_PASSWORD) and Directus (REDIS url with auth) at it.
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-    # Cap memory + evict least-recently-used keys so the cache can't grow
-    # unbounded. requirepass is enabled only when REDIS_PASSWORD is provided.
+    # Shared operational keys must survive memory pressure. Reject writes
+    # at the limit and alert at 80% via the production health check.
     command: >
       sh -c "redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction ${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"
     healthcheck:

@@ -1,4 +1,5 @@
 import sanitizeHtml from "sanitize-html";
+import { editorialImage } from "./media.ts";
 
 // Routine editors can write HTML through the API as well as the WYSIWYG UI.
 // Executable integrations have separate, explicitly privileged fields/blocks.
@@ -36,6 +37,7 @@ export function richText(value: unknown): string {
       },
     },
     transformTags: {
+      img: (tagName, attribs) => ({ tagName, attribs: editorialImage(attribs) }),
       a: (tagName, attribs) => ({
         tagName,
         attribs: {

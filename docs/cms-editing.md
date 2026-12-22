@@ -102,6 +102,24 @@ ignores inline colors on output. Use **Ura: Highlight** for emphasis that
 adapts to both themes.
 Custom code and embeds control their own colors.
 
+## Images and scheduled publishing
+
+For a case study section image, describe what matters in the placement's
+English and German alternative text. An explicitly empty translation can
+mark a decorative placement. A missing translation falls back to shared copy.
+For cover images, use a meaningful file description. The file title is the
+fallback. Avoid repeating the surrounding heading in decorative images.
+
+Use Replace File to keep existing references. Check both themes in preview.
+File edits invalidate the website cache and refresh the URLs of optimized
+images. The mobile home video and poster are tied to the current film revision.
+After a replacement the site uses the new original until new renditions exist.
+
+Scheduled publishing still runs every minute. Check the item's revision
+history for actual edits. The scheduler records an activity heartbeat instead
+of a full operation trace for every tick. Monitoring flags a missing heartbeat
+or drafts more than five minutes past their scheduled publication time.
+
 ## Styling and deployment
 
 Ordinary content changes do not require a rebuild. A new Tailwind class added in CMS-authored markup does: the deployment scans current CMS content and supplies a class-only manifest to the build. Use complete class names, including variants, rather than constructing them from fragments. Credentials stay in the server environment. A production build fails if the manifest is missing or does not match its declared hash.

@@ -25,9 +25,13 @@ git() {
 docker() {
   echo "$*" >> calls
   case "$1 ${2:-}" in
-    'image inspect') echo "$sha" ;;
+    'image inspect')
+      if [[ "$*" == *design.ura.backend* ]]; then
+        if [[ "$failure" == backend ]]; then echo stale; else cat backend-hash; fi
+      else echo "$sha"; fi ;;
+    'inspect directus_cms') if [[ "$*" == *Health* ]]; then echo healthy; else echo "$sha"; fi ;;
     'image tag') [[ "$failure" != tag ]] ;;
-    'compose -f') echo '{"services":{"astro":{"environment":{"PORT":"4321"}}}}' ;;
+    'compose -f') echo '{"services":{"directus":{"image":"test-cms"},"astro":{"environment":{"PORT":"4321"}}}}' ;;
     'load '*) cat >/dev/null ;;
   esac
 }
@@ -80,6 +84,9 @@ class DeployTests(unittest.TestCase):
 
     def test_success(self):
         self.assertIn('image tag', self.run_release(''))
+
+    def test_wrong_backend_image_stops_before_switch(self):
+        self.assertNotIn('rm -f', self.run_release('backend'))
 
     def test_failure_restores_previous_slot_and_markers(self):
         for failure in ['candidate', 'public', 'tag']:

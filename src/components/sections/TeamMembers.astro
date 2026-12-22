@@ -51,7 +51,7 @@ const teamMembers = teamMembersData.length > 0
           <!-- Card Inner - this is what flips -->
           <div class="card-inner">
             <!-- Front Side -->
-            <div class="card-face card-front" role="button" tabindex="0" aria-label={ui('team.viewProfile', { name: member.fullName })} aria-haspopup="dialog">
+            <div class="card-face card-front" role="button" tabindex="0" aria-labelledby={`team-role-${index} team-name-${index}`} aria-haspopup="dialog">
               <div class="card-image">
                 {member.photo ? (
                   <ProgressiveImage
@@ -68,8 +68,8 @@ const teamMembers = teamMembersData.length > 0
                 )}
               </div>
               <div class="card-info">
-                <p class="card-role">{member.role}</p>
-                <h3 class="card-name">{member.fullName}</h3>
+                <p id={`team-role-${index}`} class="card-role">{member.role}</p>
+                <h3 id={`team-name-${index}`} class="card-name">{member.fullName}</h3>
               </div>
             </div>
 

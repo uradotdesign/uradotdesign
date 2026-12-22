@@ -33,7 +33,7 @@ def env_file(name, values):
     return str(path)
 
 
-def start(name, image, env, mounts=(), extra=(), memory='512m'):
+def start(name, image, env, mounts=(), extra=(), memory='512m', command=()):
     container = prefix + '-' + name
     containers.append(container)
     args = ['docker', 'run', '-d', '--name', container, '--network', network,
@@ -41,7 +41,7 @@ def start(name, image, env, mounts=(), extra=(), memory='512m'):
             '--log-driver', 'local', '--env-file', env_file(name, env)]
     for source, destination in mounts:
         args += ['-v', str(source) + ':' + destination]
-    run(*args, *extra, image)
+    run(*args, *extra, image, *command)
     return container
 
 
@@ -76,9 +76,14 @@ try:
     with (root / 'database.dump').open('rb') as dump:
         run('docker', 'exec', '-i', pg, 'pg_restore', '-U', pg_env['POSTGRES_USER'], '-d', pg_env['POSTGRES_DB'], '--no-owner', '--no-acl', '--exit-on-error', stdin=dump)
     run('docker', 'exec', pg, 'psql', '-v', 'ON_ERROR_STOP=1', '-U', pg_env['POSTGRES_USER'], '-d', pg_env['POSTGRES_DB'], '-c', "UPDATE directus_flows SET status='inactive'")
-    start('redis', redis['Image'], environment(redis), memory='96m')
+    # Use an isolated recovery credential, including for older checkpoints.
+    import secrets
+    password = secrets.token_hex(32)
+    redis_env = dict(environment(redis), REDIS_PASSWORD=password)
+    start('redis', redis['Image'], redis_env, memory='96m',
+          command=['sh', '-ec', 'exec redis-server --requirepass "$REDIS_PASSWORD"'])
     cms_env = environment(cms)
-    cms_env.update(DB_HOST='db', REDIS='redis://redis:6379', PUBLIC_URL='http://cms:8055', EMAIL_TRANSPORT='sendmail', EMAIL_SENDMAIL_PATH='/bin/false')
+    cms_env.update(DB_HOST='db', REDIS='redis://:' + password + '@redis:6379', PUBLIC_URL='http://cms:8055', EMAIL_TRANSPORT='sendmail', EMAIL_SENDMAIL_PATH='/bin/false')
     for key in list(cms_env):
         if key.startswith('EMAIL_SMTP_'):
             del cms_env[key]
@@ -86,7 +91,7 @@ try:
     run('docker', 'network', 'connect', '--gw-priority', '1', 'bridge', directus)
     wait_for(['docker', 'exec', directus, 'node', '-e', "fetch('http://localhost:8055/server/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"])
     app_env = environment(app)
-    app_env.update(DIRECTUS_URL='http://cms:8055', PUBLIC_DIRECTUS_URL='http://cms:8055', REDIS_HOST='redis', OPENWEATHER_API_KEY='')
+    app_env.update(DIRECTUS_URL='http://cms:8055', PUBLIC_DIRECTUS_URL='http://cms:8055', REDIS_HOST='redis', REDIS_PASSWORD=password, OPENWEATHER_API_KEY='')
     astro = start('app', app['Image'], app_env)
     wait_for(['docker', 'exec', astro, 'node', '-e', "fetch('http://localhost:4321/en').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"])
     conf = (root / 'nginx.conf').read_text().replace('http://127.0.0.1:8055', 'http://cms:8055')

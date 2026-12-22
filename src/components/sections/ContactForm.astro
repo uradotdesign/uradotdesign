@@ -1,5 +1,5 @@
 ---
-import { getContactTeamMembers, getAssetUrl } from "../../lib/directus";
+import { getContactTeamMembers, getAssetUrl, getOptimizedAssetUrl, buildAssetSrcSet } from "../../lib/directus";
 import { t } from "../../lib/translations";
 import { getCurrentLanguage, getLocalizedField } from "../../lib/i18n";
 
@@ -166,7 +166,9 @@ const clientMessages = {
                       >
                         <div class="avatar-ring" />
                         <img
-                          src={getAssetUrl(member.photo)}
+                          src={getOptimizedAssetUrl(getAssetUrl(member.photo), { width: 160 })}
+                          srcset={buildAssetSrcSet(getAssetUrl(member.photo), [56, 112, 160])}
+                          sizes="50px" width="50" height="50"
                           alt={member.full_name}
                           loading="lazy"
                           decoding="async"
