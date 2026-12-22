@@ -128,12 +128,11 @@ jobs:
           artifact-ids: ${{ needs.verify.outputs.bundles }}
           merge-multiple: true
           path: directus-extensions
-      - name: Verify bundles and build the patched CMS image
+      - name: Verify extension bundles
         run: |
           test -s directus-extensions/panel-external-embed/dist/index.js
           test -s directus-extensions/ura-interfaces/dist/app.js
           test -s directus-extensions/ura-interfaces/dist/api.js
-          docker build -f Dockerfile.directus -t ura-directus:12.7.0-ura.2 .
 
       - name: Build and ship release images with the current CMS class manifest
         shell: bash
@@ -157,6 +156,16 @@ jobs:
             "${SSH_USER:?}@${SSH_HOST:?}")
           "${remote[@]}" manifest > "$work/classes.html"
           test -s "$work/classes.html"
+          # Keep inputs identical to ops/ura-deploy.sh. The host only returns a
+          # fingerprint for a healthy CMS running the matching image.
+          backend_hash=$(git ls-files Dockerfile.directus docker-compose.prod.yml directus-extensions scripts/patch-directus-picker.mjs scripts/verify-directus-ui-build.mjs | xargs sha256sum | sha256sum | cut -d ' ' -f1)
+          images=("ura-astro:$GITHUB_SHA")
+          if [[ "$("${remote[@]}" backend || echo unknown)" != "$backend_hash" ]]; then
+            docker build -f Dockerfile.directus --label "design.ura.backend=$backend_hash" -t ura-directus:12.7.0-ura.2 .
+            images+=(ura-directus:12.7.0-ura.2)
+          else
+            echo "Verified existing Directus image. Shipping website only."
+          fi
           docker build --secret "id=cms-classes,src=$work/classes.html" \
             --build-arg REQUIRE_CMS_CLASSES=true \
             --build-arg CMS_CLASSES_SHA256="$(sha256sum "$work/classes.html" | cut -d ' ' -f1)" \
@@ -165,5 +174,5 @@ jobs:
             echo "::error::main changed during verification. Only the latest commit may deploy."
             exit 1
           fi
-          docker save "ura-astro:$GITHUB_SHA" ura-directus:12.7.0-ura.2 | gzip -1 | \
+          docker save "${images[@]}" | gzip -1 | \
             "${remote[@]}" "deploy $GITHUB_SHA"

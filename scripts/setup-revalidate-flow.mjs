@@ -37,6 +37,7 @@ const REVALIDATE_URL =
     : "http://astro:4321/api/revalidate");
 
 const COLLECTIONS = [
+  "directus_files",
   "about_page",
   "accessibility_settings",
   "approaches",
@@ -151,7 +152,7 @@ async function main() {
 
   const triggerOptions = {
     type: "action",
-    scope: ["items.create", "items.update", "items.delete"],
+    scope: ["items.create", "items.update", "items.delete", "files.upload"],
     collections: await buildTriggerCollections(),
   };
 

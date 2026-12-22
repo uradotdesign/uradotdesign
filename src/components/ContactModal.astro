@@ -1,5 +1,5 @@
 ---
-import { getContactTeamMembers, getAssetUrl, getSiteSettings } from "../lib/directus";
+import { getContactTeamMembers, getAssetUrl, getOptimizedAssetUrl, buildAssetSrcSet, getSiteSettings } from "../lib/directus";
 import { GLOBAL_COPY } from "../lib/global-defaults.mjs";
 import { isEnabled } from "../lib/global-content";
 import { t } from "../lib/translations";
@@ -203,7 +203,9 @@ const clientMessages = {
                         >
                           <div class="modal-avatar-ring" />
                           <img
-                            src={getAssetUrl(member.photo)}
+                            data-avatar-src={getOptimizedAssetUrl(getAssetUrl(member.photo), { width: 160 })}
+                          data-avatar-srcset={buildAssetSrcSet(getAssetUrl(member.photo), [56, 112, 160])}
+                          sizes="38px" width="38" height="38"
                             alt={member.full_name}
                             loading="lazy"
                             decoding="async"
@@ -233,7 +235,7 @@ const clientMessages = {
       </div>
 
       <!-- Scrollable Form Area -->
-      <div class="flex-1 overflow-y-auto overscroll-contain px-6 md:px-10 py-4">
+      <div tabindex="0" role="region" aria-labelledby="contact-modal-title" class="flex-1 overflow-y-auto overscroll-contain px-6 md:px-10 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2">
         <form
           id="contact-modal-form"
           class="space-y-5"
@@ -574,6 +576,11 @@ const clientMessages = {
       modalEl.classList.add("opacity-100", "visible", "pointer-events-auto");
       modalEl.setAttribute("aria-hidden", "false");
       modalEl.inert = false;
+      for (const img of modalEl.querySelectorAll<HTMLImageElement>('img[data-avatar-src]')) {
+        img.srcset = img.dataset.avatarSrcset || "";
+        img.src = img.dataset.avatarSrc!;
+        delete img.dataset.avatarSrc;
+      }
 
       contentEl.classList.remove("scale-95", "opacity-0");
       contentEl.classList.add("scale-100", "opacity-100");

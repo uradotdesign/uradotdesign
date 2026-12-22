@@ -1,4 +1,5 @@
 ---
+import { mediaInfo } from '../../lib/media';
 import { richText } from '../../lib/rich-text';
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ValuesAccordion from "../../components/sections/ValuesAccordion.astro";
@@ -8,7 +9,7 @@ import Approach from "../../components/sections/Approach.astro";
 import ContactForm from "../../components/sections/ContactForm.astro";
 import Expertise from "../../components/sections/Expertise.astro";
 import Testimonials from "../../components/sections/Testimonials.astro";
-import { getAboutPage, getApproaches, getAssetUrl } from "../../lib/directus";
+import { getAboutPage, getApproaches, getAssetUrl, buildAssetSrcSet, getOptimizedAssetUrl } from "../../lib/directus";
 import { getLocalizedField, type Language } from "../../lib/i18n";
 import ThemeResponsiveImage from "../../components/ThemeResponsiveImage.astro";
 import PageBlocks from "../../components/blocks/PageBlocks.astro";
@@ -76,9 +77,9 @@ const mediaDarkId = aboutData?.background_media_dark;
 const mediaLight = mediaLightId ? getAssetUrl(mediaLightId) : null;
 const mediaDark = mediaDarkId ? getAssetUrl(mediaDarkId) : null;
 
-// Determine if media is video based on file extension
-const isVideoLight = mediaLight?.match(/\.(mp4|webm|ogg)$/i);
-const isVideoDark = mediaDark?.match(/\.(mp4|webm|ogg)$/i);
+// File IDs have no extension in Directus URLs.
+const isVideoLight = mediaInfo(mediaLightId)?.type?.startsWith("video/") || mediaLight?.match(/\.(mp4|webm|ogg)$/i);
+const isVideoDark = mediaInfo(mediaDarkId)?.type?.startsWith("video/") || mediaDark?.match(/\.(mp4|webm|ogg)$/i);
 // Values image
 const valuesImageLightId = aboutData?.values_image_light;
 const valuesImageDarkId = aboutData?.values_image_dark;
@@ -111,10 +112,12 @@ const valuesImageDark = valuesImageDarkId
               <source src={mediaLight} type="video/mp4" />
             </video>
           ) : (
-            <div
+            <img
               class="hero-bg hero-bg-light"
-              style={`background-image: url(${mediaLight}); background-size: cover; background-position: center;`}
-              aria-hidden="true"
+              src={getOptimizedAssetUrl(mediaLight, { width: 1600 })}
+              srcset={buildAssetSrcSet(mediaLight)}
+              sizes="100vw" loading="lazy" fetchpriority="high"
+              alt=""
             />
           )}
           <div
@@ -141,10 +144,12 @@ const valuesImageDark = valuesImageDarkId
               <source src={mediaDark} type="video/mp4" />
             </video>
           ) : (
-            <div
+            <img
               class="hero-bg hero-bg-dark"
-              style={`background-image: url(${mediaDark}); background-size: cover; background-position: center;`}
-              aria-hidden="true"
+              src={getOptimizedAssetUrl(mediaDark, { width: 1600 })}
+              srcset={buildAssetSrcSet(mediaDark)}
+              sizes="100vw" loading="lazy" fetchpriority="high"
+              alt=""
             />
           )}
           <div

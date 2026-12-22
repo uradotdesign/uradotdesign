@@ -20,7 +20,9 @@ import {
   BLOCK_SORT_KEYS,
   BLOCK_NESTED_SORT,
 } from "./blocks.ts";
+import { remember } from "./redis.ts";
 import { requestMemo } from "./request-cache.ts";
+import { versionDerivative, type MediaIndex } from "./media.ts";
 
 // Directus schema types live in ./directus-types and are re-exported here so
 // existing `from "../lib/directus"` imports keep working unchanged.
@@ -85,14 +87,6 @@ import type {
   Schema,
 } from "./directus-types";
 
-type RememberFn = (
-  key: string,
-  fetcher: () => Promise<any>,
-  options?: { ttl?: number; namespace?: string }
-) => Promise<any>;
-
-let rememberConfig: RememberFn | null = null;
-
 async function cacheConfig<T>(
   key: string,
   fetcher: () => Promise<T>,
@@ -105,11 +99,7 @@ async function cacheConfig<T>(
       return fetcher();
     }
 
-    if (!rememberConfig) {
-      const mod = await import("./redis.ts");
-      rememberConfig = mod.remember;
-    }
-    return rememberConfig(key, fetcher, {
+    return remember(key, fetcher, {
       ttl,
       namespace: "directus:config",
     });
@@ -215,7 +205,8 @@ export function getAssetThumbUrl(
   if (!assetUrl) return null;
   const { width = 24, quality = 20 } = opts;
   const sep = assetUrl.includes("?") ? "&" : "?";
-  return `${assetUrl}${sep}width=${width}&quality=${quality}&format=webp&fit=cover`;
+  const url = `${assetUrl}${sep}width=${width}&quality=${quality}&format=webp&fit=cover`;
+  return sep === "?" ? versionDerivative(url) : url;
 }
 
 /**
@@ -252,7 +243,8 @@ export function getOptimizedAssetUrl(
   ]
     .filter(Boolean)
     .join("&");
-  return `${assetUrl}${sep}${params}`;
+  const url = `${assetUrl}${sep}${params}`;
+  return sep === "?" ? versionDerivative(url) : url;
 }
 
 /**
@@ -413,6 +405,28 @@ async function fetchSingletonHTTP<T>(
   }
 }
 
+// One bounded lookup per cache generation, not one request per image.
+// Unlisted files still render with the short, unversioned cache policy.
+export async function getMediaIndex(): Promise<MediaIndex> {
+  try {
+    return await cacheConfig("media_index", async () => {
+      const res = await fetchWithTimeout(
+        directusUrl + "/files?fields=id,modified_on,type&sort=-modified_on&limit=1000",
+        { headers: directusToken ? { Authorization: "Bearer " + directusToken } : {} }
+      );
+      if (!res.ok) throw new Error("Media index unavailable");
+      const files: MediaIndex = {};
+      for (const file of (await res.json()).data) {
+        const version = Date.parse(file.modified_on);
+        if (Number.isFinite(version)) files[file.id] = { version, type: file.type };
+      }
+      return files;
+    }, 300);
+  } catch {
+    return {};
+  }
+}
+
 // Helper function to get file metadata (including MIME type)
 export async function getFileMetadata(
   fileId: string | undefined
@@ -447,9 +461,8 @@ export interface AssetMeta {
 
 /**
  * Cached file metadata for alt text + focal point. The public role exposes
- * title/description/focal_point_x/focal_point_y on directus_files. Uses a 1h
- * TTL (vs the 7d config default) so editor changes to alt/focal surface
- * promptly — the revalidate Flow doesn't watch directus_files.
+ * title/description/focal_point_x/focal_point_y on directus_files.
+ * The revalidation flow also watches file edits and uploads.
  */
 export async function getAssetMeta(
   fileId?: string | null
@@ -475,7 +488,7 @@ export async function getAssetMeta(
           return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 50;
         };
         return {
-          alt: String(data.title || data.description || "").trim(),
+          alt: String(data.description?.trim() || data.title || "").trim(),
           focalX: data.focal_point_x == null ? 50 : clamp(data.focal_point_x),
           focalY: data.focal_point_y == null ? 50 : clamp(data.focal_point_y),
         };

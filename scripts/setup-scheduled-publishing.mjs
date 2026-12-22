@@ -125,7 +125,7 @@ async function main() {
           "Publishes Drafts whose publish_at time has arrived. Runs on a cron schedule.",
         status: "active",
         trigger: "schedule",
-        accountability: "all",
+        accountability: "activity",
         options: { cron: CRON },
       }),
     });
@@ -135,7 +135,7 @@ async function main() {
   } else {
     await authRequest(`/flows/${flowId}`, {
       method: "PATCH",
-      body: j({ trigger: "schedule", options: { cron: CRON } }),
+      body: j({ trigger: "schedule", accountability: "activity", options: { cron: CRON } }),
     });
     console.log(`  = Updated flow (${flowId})`);
   }

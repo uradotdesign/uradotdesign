@@ -1,5 +1,23 @@
 import { remember } from './redis.ts';
 
+// Aggregate only route families. Never log preview URLs, slugs or visitors.
+const totals = new Map<string, { count: number; totalMs: number }>();
+let since = Date.now();
+function recordSample(path: string, outcome: string, duration: number) {
+  const segment = path.split('/')[2];
+  const group = !segment ? 'home' : ['blog', 'work', 'about', 'works'].includes(segment) ? segment : 'other';
+  const key = group + ':' + outcome;
+  const row = totals.get(key) ?? { count: 0, totalMs: 0 };
+  row.count++;
+  row.totalMs += Math.round(duration);
+  totals.set(key, row);
+  if (Date.now() - since >= 15 * 60_000) {
+    console.info('[html-cache]', JSON.stringify({ since, samples: Object.fromEntries(totals) }));
+    totals.clear();
+    since = Date.now();
+  }
+}
+
 export function canCacheHtmlRequest(request: Request): boolean {
   const url = new URL(request.url);
   return request.method === 'GET' && /^\/(en|de)(\/|$)/.test(url.pathname) &&
@@ -13,6 +31,7 @@ export function canCacheHtmlRequest(request: Request): boolean {
 export async function renderCachedHtml(request: Request, render: () => Promise<Response>): Promise<Response> {
   if (process.env.HTML_CACHE_ENABLED !== 'true' || !canCacheHtmlRequest(request)) return render();
   let fetched = false;
+  const start = performance.now();
   const url = new URL(request.url);
   const entry = await remember(`${process.env.RELEASE_ID || 'local'}:${url.pathname}${url.search}`, async () => {
     fetched = true;
@@ -26,5 +45,6 @@ export async function renderCachedHtml(request: Request, render: () => Promise<R
   }, { namespace: 'directus:html', ttl: 15, coalesce: false, cacheIf: entry => entry.cacheable === true });
   const response = new Response([204,205,304].includes(entry.status) ? null : entry.body, { status: entry.status, headers: entry.headers });
   response.headers.set('X-Ura-Cache', fetched ? 'MISS' : 'HIT');
+  if (entry.cacheable) recordSample(url.pathname, fetched ? 'miss' : 'hit', performance.now() - start);
   return response;
 }

@@ -33,7 +33,11 @@ gzip -dc | docker load >/dev/null
 image="ura-astro:$sha"
 test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$sha"
 backend_hash=$(git ls-files Dockerfile.directus docker-compose.prod.yml directus-extensions scripts/patch-directus-picker.mjs scripts/verify-directus-ui-build.mjs | xargs sha256sum | sha256sum | cut -d ' ' -f1)
-if [ ! -f "$state/backend-hash" ] || [ "$(cat "$state/backend-hash")" != "$backend_hash" ]; then
+cms_image=$(docker compose -f docker-compose.prod.yml config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["directus"]["image"])')
+test "$(docker image inspect "$cms_image" --format '{{index .Config.Labels "design.ura.backend"}}')" = "$backend_hash"
+if [ ! -f "$state/backend-hash" ] || [ "$(cat "$state/backend-hash")" != "$backend_hash" ] ||
+   [ "$(docker inspect directus_cms --format '{{.Image}}' || true)" != "$(docker image inspect "$cms_image" --format '{{.Id}}')" ] ||
+   [ "$(docker inspect directus_cms --format '{{.State.Health.Status}}' || true)" != healthy ]; then
   URA_DEPLOY_LOCK_HELD=1 /usr/local/sbin/ura-backup
   docker compose -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 240 postgres redis directus
   # Bundles are built in CI and shipped inside the verified CMS image.

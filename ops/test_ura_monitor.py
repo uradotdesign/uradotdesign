@@ -15,12 +15,19 @@ class MonitorTests(unittest.TestCase):
             queries = []
             def query(args):
                 queries.append(args[-1])
-                return json.dumps({'through': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'active': list(REQUIRED_FLOWS)[1:] + ['unrelated'], 'errors': [42]})
+                return json.dumps({'through': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'active': list(REQUIRED_FLOWS)[1:] + ['unrelated'], 'errors': [42], 'scheduler_recent': True, 'overdue': False})
             result = inspect_flows(query, root)
             self.assertEqual(len(result), 2)
             self.assertIn('Publish scheduled content', result[0])
             self.assertIn((old - datetime.timedelta(minutes=5)).isoformat(), queries[0])
             self.assertEqual(len(inspect_flows(query, root)), 1)
+
+    def test_scheduler_heartbeat_and_overdue_content(self):
+        with tempfile.TemporaryDirectory() as root:
+            def query(_):
+                return json.dumps(dict(through=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    active=list(REQUIRED_FLOWS), errors=[], scheduler_recent=False, overdue=True))
+            self.assertEqual(len(inspect_flows(query, root)), 2)
 
     def test_failed_query_preserves_cursor(self):
         with tempfile.TemporaryDirectory() as root:

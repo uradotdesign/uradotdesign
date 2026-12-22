@@ -4,7 +4,12 @@ const videos = () => [...document.querySelectorAll<HTMLVideoElement>('.hero-vide
 const button = () => document.getElementById('video-control');
 let inView = true;
 let observer: IntersectionObserver | undefined;
-const saveData = () => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+function saveData() {
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  return connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "");
+}
 
 function draw() {
   const control = button();

@@ -2,6 +2,7 @@
 set -euo pipefail
 command=${SSH_ORIGINAL_COMMAND:-}
 case "$command" in
+  backend) exec sudo -n /usr/local/sbin/ura-ci-operation backend ;;
   manifest) exec sudo -n /usr/local/sbin/ura-ci-operation manifest ;;
   health) exec sudo -n /usr/local/sbin/ura-ci-operation health ;;
   deploy\ *)
