@@ -91,6 +91,13 @@ Directus clears the website content cache after edits, including nested footer l
 
 Contact preferences retain every selected method: email, phone and Signal. Both notification email templates show the full list. Older single-preference submissions remain readable. Inquiries managers can choose **New**, **In progress**, **Closed** or **Spam**, but cannot edit sender details or delete submissions. Arrival time is recorded automatically; missing historical dates are recovered only when the original creation activity supplies one. Opening a submission or changing its status does not send an email; creating one can trigger the configured notification flow. Do not submit production test inquiries as an editing exercise.
 
+## Blog text colors
+
+Blog post bodies use the site's Day and Night colors in preview and on the
+published page. Pasted text and background colors may still appear in the
+Directus editor. The website ignores those inline colors and keeps headings,
+links, emphasis and alignment.
+
 ## Styling and deployment
 
 Ordinary content changes do not require a rebuild. A new Tailwind class added in CMS-authored markup does: the deployment scans current CMS content and supplies a class-only manifest to the build. Use complete class names, including variants, rather than constructing them from fragments. Credentials stay in the server environment. A production build fails if the manifest is missing or does not match its declared hash.
