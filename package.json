@@ -52,7 +52,7 @@
     "@playwright/test": "1.66.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/sanitize-html": "^2.16.2",
     "axe-core": "4.14.1",
     "eslint": "^10.17.0",
