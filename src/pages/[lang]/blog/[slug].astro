@@ -1,6 +1,6 @@
 ---
 import { localizedSeo } from '../../../lib/seo';
-import { richText } from '../../../lib/rich-text';
+import RichText from '../../../components/RichText.astro';
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import {
   getBlogPostBySlug,
@@ -321,7 +321,7 @@ const breadcrumbJsonLd = {
         )
       }
         <TableOfContents contentLanguage={contentLanguage} headings={headings} label={ui("blog.onThisPage")} />
-        <div lang={contentLanguage} set:html={richText(contentHtml)} />
+        <div lang={contentLanguage}><RichText value={contentHtml} expand /></div>
       </div>
     </div>
   </article>

@@ -1,0 +1,201 @@
+---
+import {
+  gridClasses,
+  position,
+  type Mosaic,
+} from "../../directus-extensions/ura-interfaces/src/mosaic/model";
+import "../../directus-extensions/ura-interfaces/src/mosaic/layout.css";
+import { getAssetUrl, getOptimizedAssetUrl } from "../lib/directus";
+import { mediaAlt, mediaInfo } from "../lib/media";
+import type { Language } from "../lib/i18n";
+import ProgressiveImage from "./ProgressiveImage.astro";
+
+interface Props {
+  model: Mosaic;
+  lang: Language;
+  expand?: boolean;
+}
+const { model, lang, expand } = Astro.props;
+const label = lang === "de" ? "Foto vergrößern" : "Enlarge photo";
+const cap = { content: 672, wide: 1024, max: 1440 }[model.width];
+const columns = {
+  pair: 2,
+  three: 3,
+  four: 4,
+  square: 2,
+  six: 3,
+  eight: 4,
+  nine: 3,
+  staggered: 3,
+  magazine: 2,
+  left: 1.5,
+  right: 1.5,
+  banner: 1,
+}[model.layout];
+const sizes = `(max-width: 570px) ${model.layout === "banner" ? 95 : columns < 2 ? 65 : 48}vw, (max-width: ${cap}px) ${Math.ceil(100 / columns)}vw, ${Math.ceil(cap / columns)}px`;
+---
+
+<div class:list={["ura-mosaic", "not-prose", "photo-mosaic", model.width, { expand }]} lang={lang}>
+  <div class={gridClasses(model)}>
+    {model.photos.map((photo, i) => {
+      const file = mediaInfo(photo.id);
+      const caption = photo[`caption_${lang}`]?.trim();
+      const alt = photo[`alt_${lang}`]?.trim() || mediaAlt(photo.id) || caption || file?.title || "";
+      const url = getAssetUrl(photo.id);
+      const Frame = model.lightbox ? "a" : "div";
+      return (
+        <figure
+          class="ura-tile"
+          style={{ "--original": file?.width && file.height ? file.width + " / " + file.height : "1" }}
+        >
+          <Frame
+            class="ura-frame"
+            href={model.lightbox ? getOptimizedAssetUrl(url, { width: 2000, quality: 85 }) : undefined}
+            aria-label={model.lightbox ? label + " " + (i + 1) + (alt ? " · " + alt : "") : undefined}
+          >
+            <ProgressiveImage
+              src={url}
+              alt={alt}
+              sizes={sizes}
+              fill
+              objectPosition={position(photo, file)}
+              widths={[160, 240, 320, 480, 640, 800, 1024, 1280, 1600]}
+            />
+          </Frame>
+          {caption && <figcaption>{caption}</figcaption>}
+        </figure>
+      );
+    })}
+  </div>
+</div>
+<style>
+  .photo-mosaic {
+    margin: 2.25rem auto;
+    max-width: 100%;
+    width: 100%;
+  }
+  .photo-mosaic.content {
+    max-width: 42rem;
+  }
+  .photo-mosaic.wide {
+    width: 100%;
+    max-width: 64rem;
+  }
+  .photo-mosaic.max {
+    width: 100%;
+    max-width: 90rem;
+  }
+  /* Only centered article columns can break out. Constrain sidebars and
+     multi-column case studies to their containing column. */
+  @media (min-width: 800px) {
+    .photo-mosaic.expand:is(.wide, .max) {
+      position: relative;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100vw - 8rem);
+    }
+  }
+</style>
+
+<script>
+  // The link still opens a full-size derivative without scripting.
+  document.addEventListener("click", (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const anchor =
+      event.target instanceof Element
+        ? event.target.closest<HTMLAnchorElement>(".photo-mosaic a.ura-frame")
+        : null;
+    const group = anchor?.closest(".photo-mosaic");
+    if (!anchor || !group || !window.HTMLDialogElement) return;
+    event.preventDefault();
+    const links = Array.from(group.querySelectorAll<HTMLAnchorElement>("a.ura-frame"));
+    const de = group.getAttribute("lang") === "de";
+    const dialog = document.createElement("dialog");
+    dialog.className = "ura-viewer";
+    dialog.setAttribute("aria-label", de ? "Fotogalerie" : "Photo gallery");
+    const image = document.createElement("img");
+    const text = document.createElement("p");
+    text.setAttribute("aria-live", "polite");
+    const controls = document.createElement("div");
+    function button(label: string, fn: () => void) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.onclick = fn;
+      controls.append(b);
+    }
+    let index = links.indexOf(anchor);
+    function show(delta: number) {
+      index = (index + delta + links.length) % links.length;
+      const link = links[index];
+      image.alt = link.querySelector("img")?.alt || "";
+      image.src = link.href;
+      const caption = link.parentElement?.querySelector("figcaption")?.textContent;
+      text.textContent = [index + 1 + " / " + links.length, caption].filter(Boolean).join(" · ");
+    }
+    button(de ? "Zurück" : "Previous", () => show(-1));
+    button(de ? "Schließen" : "Close", () => dialog.close());
+    button(de ? "Weiter" : "Next", () => show(1));
+    dialog.onkeydown = (e) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        show(e.key === "ArrowLeft" ? -1 : 1);
+      }
+    };
+    dialog.onclick = (e) => {
+      if (e.target === dialog) dialog.close();
+    };
+    dialog.onclose = () => {
+      dialog.remove();
+      anchor.focus({ preventScroll: true });
+    };
+    dialog.append(image, text, controls);
+    document.body.append(dialog);
+    show(0);
+    dialog.showModal();
+  });
+</script>
+<style is:global>
+  dialog.ura-viewer {
+    margin: auto;
+    max-width: 96vw;
+    max-height: 96dvh;
+    border: 0;
+    padding: 1rem;
+    background: #0d111b;
+    color: white;
+    text-align: center;
+  }
+  dialog.ura-viewer::backdrop {
+    background: #060710db;
+  }
+  dialog.ura-viewer img {
+    max-width: 88vw;
+    max-height: 68dvh;
+    object-fit: contain;
+    margin: auto;
+  }
+  dialog.ura-viewer p {
+    margin: 0.8rem auto;
+    max-width: min(80vw, 44rem);
+    overflow-wrap: anywhere;
+  }
+  dialog.ura-viewer button {
+    padding: 0.65rem;
+    background: #333949;
+    border-radius: 0.35rem;
+    margin: 3px;
+    cursor: pointer;
+  }
+  dialog.ura-viewer button:focus-visible {
+    outline: 2px solid white;
+  }
+</style>

@@ -1,7 +1,7 @@
 {
   "name": "directus-extension-ura-interfaces",
   "version": "1.0.0",
-  "description": "ura.design editorial interfaces: a character-counter input, a slug helper, and a live SEO/Google snippet preview.",
+  "description": "Ura editorial tools for photo mosaics, character counts, slugs and SEO previews.",
   "type": "module",
   "keywords": [
     "directus",
@@ -16,6 +16,11 @@
       "api": "dist/api.js"
     },
     "entries": [
+      {
+        "type": "richtext",
+        "name": "ura-mosaic",
+        "source": "src/mosaic/index.ts"
+      },
       {
         "type": "interface",
         "name": "ura-char-count",
@@ -47,6 +52,8 @@
   },
   "devDependencies": {
     "@directus/extensions-sdk": "^18.1.2",
+    "@tiptap/core": "3.31.3",
+    "@tiptap/pm": "3.31.3",
     "typescript": "^6.0.3",
     "vue": "3.5.43"
   }

@@ -1,5 +1,5 @@
 ---
-import { richText } from '../../lib/rich-text';
+import RichText from '../RichText.astro';
 import { getLocalizedField, type Language } from '../../lib/i18n';
 
 interface Props {
@@ -23,10 +23,9 @@ const center = data.align === 'center';
   body && (
     <section class="py-16 lg:py-24">
       <div class="mx-auto max-w-[1440px] px-6 sm:px-8 lg:px-12 xl:px-16">
-        <div
-          class={`block-prose prose dark:prose-invert prose-lg ${widthClass} ${center ? 'mx-auto text-center' : ''} prose-headings:font-display prose-headings:font-normal prose-p:font-serif`}
-          set:html={richText(body)}
-        />
+        <div class={`block-prose prose dark:prose-invert prose-lg ${widthClass} ${center ? 'mx-auto text-center' : ''} prose-headings:font-display prose-headings:font-normal prose-p:font-serif`}>
+          <RichText expand={center} value={body} />
+        </div>
       </div>
     </section>
   )

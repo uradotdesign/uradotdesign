@@ -1,0 +1,159 @@
+/* Same container queries in the Studio canvas and public article. */
+.ura-mosaic {
+  container: photos / inline-size;
+  min-width: 0;
+}
+.ura-tiles {
+  --space: clamp(5px, 1.25cqw, 14px);
+  --shape: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space);
+  text-align: start;
+}
+.ura-tiles.space-none {
+  --space: 0px;
+}
+.ura-tiles.space-medium {
+  --space: clamp(10px, 2.5cqw, 28px);
+}
+.ura-tiles.space-large {
+  --space: clamp(16px, 4cqw, 48px);
+}
+.ura-tiles.ratio-landscape {
+  --shape: 4 / 3;
+}
+.ura-tiles.ratio-portrait {
+  --shape: 3 / 4;
+}
+.ura-tiles.ratio-original {
+  align-items: start;
+}
+.ura-tiles.ratio-original .ura-frame {
+  aspect-ratio: var(--original, 1);
+}
+.ura-tiles.start-right {
+  direction: rtl;
+}
+.ura-tiles.start-center:is(.layout-three, .layout-six, .layout-nine) > :nth-child(2) {
+  order: -1;
+}
+.ura-tiles > .ura-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  direction: ltr;
+}
+.ura-tile > .ura-frame {
+  position: relative;
+  display: block;
+  aspect-ratio: var(--shape);
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-decoration: none;
+}
+.ura-frame[href] {
+  cursor: zoom-in;
+}
+.ura-frame[href]:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.ura-tiles.corners-rounded .ura-frame {
+  border-radius: clamp(5px, 1.5cqw, 16px);
+}
+.ura-tiles .ura-tile .ura-frame :is(picture, img) {
+  position: absolute;
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+}
+.ura-tiles.fit-contain .ura-frame img,
+.ura-tiles.ratio-original .ura-frame img {
+  object-fit: contain;
+}
+.ura-tiles .ura-tile figcaption {
+  color: inherit;
+  font:
+    400 0.875rem/1.45 system-ui,
+    sans-serif;
+  margin: 0.45rem 0.3rem 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+.ura-tiles:is(.layout-square, .layout-pair, .layout-left, .layout-right, .layout-banner) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ura-tiles:is(.layout-four, .layout-eight) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ura-tiles.layout-left {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.ura-tiles.layout-right {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.layout-left.ura-tiles > :first-child,
+.layout-right.ura-tiles > :nth-child(2) {
+  grid-row: span 2;
+}
+.layout-banner.ura-tiles > :first-child {
+  grid-column: span 2;
+}
+.layout-magazine.ura-tiles {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.layout-magazine.ura-tiles > * {
+  grid-column: span 2;
+}
+.layout-magazine.ura-tiles > :nth-child(-n + 2) {
+  grid-column: span 3;
+}
+.ura-tiles.layout-staggered {
+  --tile: 24%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(3.7 * var(--space));
+}
+.layout-staggered.ura-tiles > * {
+  width: var(--tile);
+  margin-inline-start: 16%;
+}
+.layout-staggered.ura-tiles > :nth-child(2) {
+  align-self: flex-end;
+  margin: 0;
+}
+.layout-staggered.ura-tiles > :last-child {
+  align-self: center;
+  margin: 0;
+}
+.layout-staggered.start-right > :first-child {
+  margin: 0 16% 0 0;
+}
+.layout-staggered.start-center > :first-child {
+  align-self: center;
+  margin: 0;
+}
+.layout-staggered.start-center > :nth-child(2) {
+  align-self: flex-start;
+}
+.layout-staggered.start-center > :last-child {
+  align-self: flex-end;
+  margin-right: 14%;
+}
+@container photos (max-width: 520px) {
+  .ura-tiles:is(.layout-eight, .layout-six, .layout-four) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ura-tiles.layout-staggered {
+    --tile: 35%;
+  }
+  .ura-tiles.layout-six.start-center > :nth-child(2) {
+    order: 0;
+  }
+}

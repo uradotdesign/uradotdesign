@@ -1,5 +1,5 @@
 ---
-import { richText } from '../../lib/rich-text';
+import RichText from '../RichText.astro';
 import { getLocalizedField, type Language } from '../../lib/i18n';
 
 interface Props {
@@ -39,10 +39,9 @@ const items = rawItems
                 {it.title}
               </h3>
               {it.body && (
-                <div
-                  class="mt-2 text-base md:text-lg font-serif opacity-80 leading-relaxed [&_a]:underline [&_p]:mt-3 first:[&_p]:mt-0"
-                  set:html={richText(it.body)}
-                />
+                <div class="mt-2 text-base md:text-lg font-serif opacity-80 leading-relaxed [&_a]:underline [&_p]:mt-3 first:[&_p]:mt-0">
+                  <RichText value={it.body} />
+                </div>
               )}
             </li>
           ))}
