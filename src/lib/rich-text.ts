@@ -2,7 +2,7 @@ import sanitizeHtml from "sanitize-html";
 
 // Routine editors can write HTML through the API as well as the WYSIWYG UI.
 // Executable integrations have separate, explicitly privileged fields/blocks.
-export function richText(value: unknown): string {
+export function richText(value: unknown, { themeColors = false } = {}): string {
   if (typeof value !== "string") return "";
   return sanitizeHtml(value, {
     allowedTags: [
@@ -29,8 +29,11 @@ export function richText(value: unknown): string {
         "font-weight": [/^(normal|bold|[1-9]00)$/],
         "font-style": [/^(normal|italic)$/],
         "text-decoration": [/^(none|underline|line-through)$/],
-        color: [/^#[\da-f]{3,8}$/i, /^rgba?\([\d\s,.%]+\)$/i],
-        "background-color": [/^#[\da-f]{3,8}$/i, /^rgba?\([\d\s,.%]+\)$/i],
+        // Pasted foreground and background colors can defeat theme contrast.
+        ...(!themeColors && {
+          color: [/^#[\da-f]{3,8}$/i, /^rgba?\([\d\s,.%]+\)$/i],
+          "background-color": [/^#[\da-f]{3,8}$/i, /^rgba?\([\d\s,.%]+\)$/i],
+        }),
         width: [/^(auto|\d+(\.\d+)?(px|%|rem|em))$/],
         height: [/^(auto|\d+(\.\d+)?(px|%|rem|em))$/],
       },
