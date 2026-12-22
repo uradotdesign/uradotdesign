@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
-import type { useApi } from "@directus/extensions-sdk";
+
 import {
   choices,
   decode,
@@ -24,7 +24,7 @@ type Asset = {
   focal_point_x?: number;
   focal_point_y?: number;
 };
-const props = defineProps<{ value: Mosaic; api: ReturnType<typeof useApi>; editing: boolean }>();
+const props = defineProps<{ value: Mosaic; editing: boolean }>();
 const emit = defineEmits<{ close: []; save: [model: Mosaic, failed: () => void] }>();
 const model = reactive(props.value);
 const dialog = ref<HTMLDialogElement>();
@@ -82,22 +82,34 @@ function move(from: number, to: number) {
   selected.value = to;
   drag = -1;
 }
+// Studio can create rich-text tools outside a Vue injection context. Use
+// the same origin and session as the asset thumbnails, including on upload.
+async function filesRequest<T>(params: Record<string, string>, body?: FormData): Promise<T> {
+  const response = await fetch("/files?" + new URLSearchParams(params), {
+    method: body ? "POST" : "GET",
+    body,
+    credentials: "same-origin",
+    mode: "same-origin",
+    redirect: "error",
+  });
+  if (!response.ok) throw Error("Directus Files HTTP " + response.status);
+  return (await response.json()).data;
+}
+
 async function browse() {
   const serial = ++request;
   pending.value = true;
   error.value = "";
   try {
-    const { data } = await props.api.get("/files", {
-      params: {
-        fields,
-        filter: JSON.stringify({ type: { _in: types } }),
-        search: term.value || undefined,
-        sort: "-uploaded_on,id",
-        limit: pageSize,
-        page: page.value,
-      },
+    const data = await filesRequest<Asset[]>({
+      fields,
+      filter: JSON.stringify({ type: { _in: types } }),
+      ...(term.value ? { search: term.value } : {}),
+      sort: "-uploaded_on,id",
+      limit: String(pageSize),
+      page: String(page.value),
     });
-    if (serial === request) results.value = data.data.filter(supported);
+    if (serial === request) results.value = data.filter(supported);
   } catch {
     if (serial === request)
       error.value = "Could not read the file library. Check your connection and try again.";
@@ -126,9 +138,9 @@ async function upload(event: Event) {
       message.value = "Uploading " + file.name;
       const form = new FormData();
       form.append("file", file);
-      const { data } = await props.api.post("/files", form);
-      if (!supported(data.data)) throw Error("Unsupported file");
-      add(data.data);
+      const data = await filesRequest<Asset>({}, form);
+      if (!supported(data)) throw Error("Unsupported file");
+      add(data);
     }
     if (library.value) search();
   } catch {
@@ -155,10 +167,11 @@ onMounted(async () => {
   dialog.value!.showModal();
   if (!model.photos.length) return;
   try {
-    const { data } = await props.api.get("/files", {
-      params: { fields, filter: JSON.stringify({ id: { _in: model.photos.map((p) => p.id) } }) },
+    const data = await filesRequest<Asset[]>({
+      fields,
+      filter: JSON.stringify({ id: { _in: model.photos.map((p) => p.id) } }),
     });
-    for (const a of data.data) if (supported(a)) assets[a.id] = a;
+    for (const a of data) if (supported(a)) assets[a.id] = a;
     if (model.photos.some((p) => !assets[p.id]))
       error.value =
         "One or more images are missing or inaccessible. Check their permissions or replace them.";
