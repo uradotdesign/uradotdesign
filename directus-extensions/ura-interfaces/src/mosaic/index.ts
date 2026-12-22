@@ -1,15 +1,14 @@
-import { defineRichText, useApi } from "@directus/extensions-sdk";
+import { defineRichText } from "@directus/extensions-sdk";
 import { Node, type Editor } from "@tiptap/core";
-import { createApp, getCurrentInstance } from "vue";
+import { createApp } from "vue";
 import MosaicEditor from "./MosaicEditor.vue";
 import { decode, encode, initial, type Mosaic } from "./model";
 import "./layout.css";
 
 const name = "uraMosaic";
-type Api = ReturnType<typeof useApi>;
 
-function open(editor: Editor, api: Api | undefined, at?: number) {
-  if (!api || !editor.isEditable || editor.isDestroyed) return;
+function open(editor: Editor, at?: number) {
+  if (!editor.isEditable || editor.isDestroyed) return;
   const { selection, doc } = editor.state;
   const pos = at ?? selection.from;
   const node = doc.nodeAt(pos);
@@ -20,7 +19,6 @@ function open(editor: Editor, api: Api | undefined, at?: number) {
   document.body.append(host);
   const app = createApp(MosaicEditor, {
     value,
-    api,
     editing,
     onClose() {
       app.unmount();
@@ -41,16 +39,10 @@ function open(editor: Editor, api: Api | undefined, at?: number) {
   app.mount(host);
 }
 
-// Directus also probes factories outside Vue during schema symmetry checks.
-function apiForField() {
-  return getCurrentInstance() ? useApi() : undefined;
-}
-
 export default defineRichText({
   id: "ura-mosaic",
   name: "Photo Mosaic",
   extensions: () => {
-    const api = apiForField();
     return [
       Node.create({
         name,
@@ -82,7 +74,7 @@ export default defineRichText({
             edit.textContent = "Edit Photo Mosaic · " + model.photos.length + " images";
             edit.addEventListener("click", () => {
               const pos = getPos();
-              if (pos != null) open(editor, api, pos);
+              if (pos != null) open(editor, pos);
             });
             const strip = document.createElement("div");
             for (const photo of model.photos) {
@@ -100,7 +92,6 @@ export default defineRichText({
     ];
   },
   buttons: () => {
-    const api = apiForField();
     return [
       {
         key: "insert",
@@ -108,7 +99,7 @@ export default defineRichText({
         icon: "photo_library",
         isActive: (editor) => editor.isActive(name),
         isDisabled: (editor) => editor.state.selection.$from.depth > 1 || editor.isActive("codeBlock"),
-        command: (editor) => open(editor, api),
+        command: (editor) => open(editor),
       },
     ];
   },

@@ -34,6 +34,20 @@ try {
           JSON.stringify({ imports }) +
           '</script><div id="mount"></div><div id="body"></div>',
       });
+    if (path === "files") {
+      const file = (i) => ({
+        id: "00000000-0000-4000-8000-" + String(i).padStart(12, "0"),
+        title: "Test " + i,
+        type: "image/png",
+        width: 800,
+        height: 600,
+      });
+      const upload = route.request().method() === "POST";
+      if (upload) assert.match(route.request().postData() || "", /name="file"; filename="photo.png"/);
+      return route.fulfill({
+        json: { data: upload ? file(10) : Array.from({ length: 9 }, (_, i) => file(i + 1)) },
+      });
+    }
     if (path === "bundle.js")
       return route.fulfill({
         contentType: "text/javascript",
@@ -58,55 +72,34 @@ try {
   await page.evaluate(
     async ({ studio, registry }) => {
       const { Editor } = await import("@tiptap/core");
-      const { createApp, shallowRef } = await import("vue");
+      const { shallowRef } = await import("vue");
       const { richtexts } = await import("./bundle.js");
       const { l: register } = await import(registry);
       const { build, configure, output, input, check } = await import(studio);
-      const file = (i) => ({
-        id: "00000000-0000-4000-8000-" + String(i).padStart(12, "0"),
-        title: "Test " + i,
-        type: "image/png",
-        width: 800,
-        height: 600,
-      });
       register(richtexts);
-      const app = createApp({
-        setup() {
-          const config = configure({ extensions: ["ura-mosaic"] });
-          const button = config.buttons.find((b) => b.key === "ura-mosaic:insert");
-          if (!button) throw Error("Missing toolbar button");
-          const editor = new Editor({
-            element: document.querySelector("#body"),
-            extensions: build(config.extensions),
-            content: "<p>Before</p><p>After</p>",
-          });
-          window.insert = () => {
-            editor.commands.setTextSelection(7);
-            button.command(editor);
-          };
-          window.reopen = () => {
-            const saved = output(editor.getHTML());
-            const state = check(shallowRef(saved), config.extensions, config.key);
-            state.checkValue();
-            if (state.normalizationLocked.value) throw Error("Studio normalization changed the mosaic");
-            editor.commands.setContent(input(saved));
-            if (output(editor.getHTML()) !== saved) throw Error("Mosaic round trip failed");
-            return saved;
-          };
-          return () => null;
-        },
+      // Match Studio's detached extension context. No injected API or parent Vue app.
+      const config = configure({ extensions: ["ura-mosaic"] });
+      const button = config.buttons.find((b) => b.key === "ura-mosaic:insert");
+      if (!button) throw Error("Missing toolbar button");
+      const editor = new Editor({
+        element: document.querySelector("#body"),
+        extensions: build(config.extensions),
+        content: "<p>Before</p><p>After</p>",
       });
-      app.provide("api", {
-        get: async (path) => {
-          if (path !== "/files") throw Error(path);
-          return { data: { data: Array.from({ length: 9 }, (_, i) => file(i + 1)) } };
-        },
-        post: async (path, body) => {
-          if (path !== "/files" || !body.get("file")) throw Error("Expected multipart file");
-          return { data: { data: file(10) } };
-        },
-      });
-      app.mount("#mount");
+      window.insert = () => {
+        editor.commands.setTextSelection(7);
+        button.command(editor);
+      };
+      window.reopen = () => {
+        const saved = output(editor.getHTML());
+        const state = check(shallowRef(saved), config.extensions, config.key);
+        state.checkValue();
+        if (state.normalizationLocked.value) throw Error("Studio normalization changed the mosaic");
+        editor.commands.setContent(input(saved));
+        if (output(editor.getHTML()) !== saved) throw Error("Mosaic round trip failed");
+        return saved;
+      };
+
       window.insert();
     },
     { studio: "./" + PATCHED_EDITOR, registry: "./" + files.find((n) => /^extensions-.*\.js$/.test(n)) }

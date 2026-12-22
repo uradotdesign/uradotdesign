@@ -1,6 +1,6 @@
 # Photo Mosaic
 
-In a Directus HTML field, put the cursor in a paragraph where you want a mosaic. Choose **Photo Mosaic** (the stacked photo icon). On narrow screens, check the toolbar overflow menu. Use a Rich Text block for a separate page-builder section.
+In a Directus HTML field, put the cursor in a paragraph where you want a mosaic. Choose **Photo Mosaic** (the stacked photo icon). Open the **…** menu at the end of the toolbar if the icon is hidden. Use a Rich Text block for a separate page-builder section.
 
 1. Pick a layout. The number beside each thumbnail is the required photo count. Staggered with small spacing and content width matches the journal style. Choose Left, Right or Center to change the starting position where supported.
 2. Choose existing files from the searchable library or upload JPEG, PNG, WebP or AVIF images directly. Uploads go to Files immediately and remain there if you cancel. Removing a tile only removes its placement.
