@@ -1,4 +1,5 @@
 ---
+import { mediaAlt } from '../../lib/media';
 import { getAssetUrl } from '../../lib/directus';
 import { getLocalizedField, type Language } from '../../lib/i18n';
 import ProgressiveImage from '../ProgressiveImage.astro';
@@ -44,7 +45,7 @@ const imgClass = 'h-8 md:h-10 w-auto object-contain';
                 <li class="shrink-0" aria-hidden={i >= items.length ? 'true' : undefined}>
                   <ProgressiveImage
                     src={src}
-                    alt=""
+                    alt={i < items.length ? mediaAlt(src) : ""}
                     class={logoClass}
                     imgClass={imgClass}
                     optimize={false}
@@ -58,7 +59,7 @@ const imgClass = 'h-8 md:h-10 w-auto object-contain';
             {items.map((src) => (
               <ProgressiveImage
                 src={src}
-                alt=""
+                alt={mediaAlt(src)}
                 class={logoClass}
                 imgClass={imgClass}
                 optimize={false}

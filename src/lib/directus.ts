@@ -22,7 +22,7 @@ import {
 } from "./blocks.ts";
 import { remember } from "./redis.ts";
 import { requestMemo } from "./request-cache.ts";
-import { versionDerivative, type MediaIndex } from "./media.ts";
+import { mediaAlt, mediaId, mediaInfo, versionDerivative, type MediaIndex } from "./media.ts";
 
 // Directus schema types live in ./directus-types and are re-exported here so
 // existing `from "../lib/directus"` imports keep working unchanged.
@@ -203,6 +203,7 @@ export function getAssetThumbUrl(
   opts: { width?: number; quality?: number } = {}
 ): string | null {
   if (!assetUrl) return null;
+  if (mediaInfo(mediaId(assetUrl))?.type === "image/svg+xml") return null;
   const { width = 24, quality = 20 } = opts;
   const sep = assetUrl.includes("?") ? "&" : "?";
   const url = `${assetUrl}${sep}width=${width}&quality=${quality}&format=webp&fit=cover`;
@@ -233,6 +234,7 @@ export function getOptimizedAssetUrl(
   opts: AssetTransformOptions = {}
 ): string | null {
   if (!assetUrl) return null;
+  if (mediaInfo(mediaId(assetUrl))?.type === "image/svg+xml") return assetUrl;
   const { width, quality = 80, format = "webp" } = opts;
   const sep = assetUrl.includes("?") ? "&" : "?";
   const params = [
@@ -258,7 +260,12 @@ export function buildAssetSrcSet(
   opts: { quality?: number; format?: AssetTransformOptions["format"] } = {}
 ): string | null {
   if (!assetUrl) return null;
-  return widths
+  const file = mediaInfo(mediaId(assetUrl));
+  if (file?.type === "image/svg+xml") return null;
+  const candidates = file?.width && file.width > 0
+    ? [...new Set(widths.map(w => Math.min(w, file.width!)))]
+    : widths;
+  return candidates
     .map(
       (w) => `${getOptimizedAssetUrl(assetUrl, { width: w, ...opts })} ${w}w`
     )
@@ -409,16 +416,19 @@ async function fetchSingletonHTTP<T>(
 // Unlisted files still render with the short, unversioned cache policy.
 export async function getMediaIndex(): Promise<MediaIndex> {
   try {
-    return await cacheConfig("media_index", async () => {
+    return await cacheConfig("media_index_v2", async () => {
       const res = await fetchWithTimeout(
-        directusUrl + "/files?fields=id,modified_on,type&sort=-modified_on&limit=1000",
+        directusUrl + "/files?fields=id,modified_on,type,width,height,title,alt_en,alt_de&sort=-modified_on&limit=1000",
         { headers: directusToken ? { Authorization: "Bearer " + directusToken } : {} }
       );
       if (!res.ok) throw new Error("Media index unavailable");
       const files: MediaIndex = {};
       for (const file of (await res.json()).data) {
         const version = Date.parse(file.modified_on);
-        if (Number.isFinite(version)) files[file.id] = { version, type: file.type };
+        if (Number.isFinite(version)) files[file.id] = {
+          version, type: file.type, width: file.width, height: file.height,
+          title: file.title, alt_en: file.alt_en, alt_de: file.alt_de,
+        };
       }
       return files;
     }, 300);
@@ -468,7 +478,7 @@ export async function getAssetMeta(
   fileId?: string | null
 ): Promise<AssetMeta | null> {
   if (!fileId) return null;
-  return cacheConfig(
+  const meta = await cacheConfig(
     `asset_meta:${fileId}`,
     async () => {
       try {
@@ -498,6 +508,9 @@ export async function getAssetMeta(
     },
     3600
   );
+  // The metadata cache is shared across languages.
+  const alt = mediaAlt(fileId);
+  return alt ? { focalX: 50, focalY: 50, ...meta, alt } : meta;
 }
 
 // Page-level fields fetched for the block builder (localized wrappers + legacy).

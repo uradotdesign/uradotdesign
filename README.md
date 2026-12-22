@@ -149,6 +149,12 @@ for backups, the website credential rollout, rollback, and Directus 12 licensing
 Directus 12.7.0 uses the issued Open Innovation Grant via the private server
 environment. Compose builds a small, checksum-guarded correction to its native
 block picker; see [Directus image and toolchain upgrades](docs/directus-ui-patch.md).
+
+### Media library
+
+After provisioning the website identity, run `docker exec -i directus_cms node --input-type=module - < scripts/setup-media-alt.mjs` from a POSIX shell. This repeatable step adds English and German alt fields to Files and grants the website account read access. Keep existing file descriptions for credits.
+
+Fill both fields for informative images. A local alternative can describe the image’s role on a specific page. Use an empty alt for decoration. Shared custom HTML uses library descriptions for both languages. Responsive pictures offer AVIF with a WebP fallback. Blur placeholders use a separate tiny WebP. The two optimized hero videos and poster apply only to the matching original file revision.
 TypeScript remains on 6 because Astro's checker requires its
 JavaScript API; TypeScript 7 is not a compatible drop-in for this toolchain yet.
 

@@ -1,5 +1,5 @@
 ---
-import { mediaInfo } from '../../lib/media';
+import { mediaAlt, mediaInfo } from '../../lib/media';
 import { richText } from '../../lib/rich-text';
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ValuesAccordion from "../../components/sections/ValuesAccordion.astro";
@@ -9,7 +9,8 @@ import Approach from "../../components/sections/Approach.astro";
 import ContactForm from "../../components/sections/ContactForm.astro";
 import Expertise from "../../components/sections/Expertise.astro";
 import Testimonials from "../../components/sections/Testimonials.astro";
-import { getAboutPage, getApproaches, getAssetUrl, buildAssetSrcSet, getOptimizedAssetUrl } from "../../lib/directus";
+import { getAboutPage, getApproaches, getAssetUrl } from "../../lib/directus";
+import ProgressiveImage from "../../components/ProgressiveImage.astro";
 import { getLocalizedField, type Language } from "../../lib/i18n";
 import ThemeResponsiveImage from "../../components/ThemeResponsiveImage.astro";
 import PageBlocks from "../../components/blocks/PageBlocks.astro";
@@ -112,13 +113,10 @@ const valuesImageDark = valuesImageDarkId
               <source src={mediaLight} type="video/mp4" />
             </video>
           ) : (
-            <img
-              class="hero-bg hero-bg-light"
-              src={getOptimizedAssetUrl(mediaLight, { width: 1600 })}
-              srcset={buildAssetSrcSet(mediaLight)}
-              sizes="100vw" loading="lazy" fetchpriority="high"
-              alt=""
-            />
+            <div class="hero-bg hero-bg-light">
+              <ProgressiveImage src={mediaLight} placeholder="none" alt=""
+                imgClass="w-full h-full object-cover" sizes="100vw" fetchpriority="high" />
+            </div>
           )}
           <div
             class="hero-bg hero-bg-light"
@@ -144,13 +142,10 @@ const valuesImageDark = valuesImageDarkId
               <source src={mediaDark} type="video/mp4" />
             </video>
           ) : (
-            <img
-              class="hero-bg hero-bg-dark"
-              src={getOptimizedAssetUrl(mediaDark, { width: 1600 })}
-              srcset={buildAssetSrcSet(mediaDark)}
-              sizes="100vw" loading="lazy" fetchpriority="high"
-              alt=""
-            />
+            <div class="hero-bg hero-bg-dark">
+              <ProgressiveImage src={mediaDark} placeholder="none" alt=""
+                imgClass="w-full h-full object-cover" sizes="100vw" fetchpriority="high" />
+            </div>
           )}
           <div
             class="hero-bg hero-bg-dark"
@@ -226,7 +221,7 @@ const valuesImageDark = valuesImageDarkId
               light={valuesImageLight}
               dark={valuesImageDark}
               fill
-              alt={copy.valuesAlt}
+              alt={mediaAlt(valuesImageLightId || valuesImageDarkId) || copy.valuesAlt}
               imgClass="w-full h-full object-cover"
             />
           </div>

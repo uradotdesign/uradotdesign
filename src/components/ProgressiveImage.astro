@@ -6,6 +6,8 @@ import {
   DEFAULT_IMAGE_WIDTHS,
 } from '../lib/directus';
 
+import { canServeAvif } from '../lib/media';
+
 interface ImageSource {
   media: string;
   srcset: string;
@@ -62,12 +64,17 @@ const displaySrc = useOptimized
   : src;
 const srcset = useOptimized ? buildAssetSrcSet(src, widths, { quality }) : null;
 const resolvedSizes = sizes ?? (useOptimized ? '100vw' : undefined);
-const resolvedSources = useOptimized
-  ? sources.map((s) => ({
-      media: s.media,
-      srcset: buildAssetSrcSet(s.srcset, widths, { quality }) ?? s.srcset,
-    }))
-  : sources;
+// Keep each art-directed source ahead of the desktop image, including
+// its WebP fallback. Tiny placeholders stay cheap to decode.
+const avif = (image?: string | null) => useOptimized && canServeAvif(image)
+  ? buildAssetSrcSet(image, widths, { format: 'avif', quality: Math.max(1, quality - 20) })
+  : null;
+const avifSrcset = avif(src);
+const resolvedSources = sources.map(s => ({
+  media: s.media,
+  avif: avif(s.srcset),
+  srcset: useOptimized ? buildAssetSrcSet(s.srcset, widths, { quality }) ?? s.srcset : s.srcset,
+}));
 
 // Auto-derive the LQIP from the source when one isn't supplied, so every
 // image gets blur-up by default. A blur tier with no resolvable LQIP (e.g.
@@ -105,8 +112,12 @@ const wrapperStyle =
       style={wrapperStyle}
     >
       {resolvedSources.map((s) => (
-        <source media={s.media} srcset={s.srcset} sizes={resolvedSizes} />
+        <>
+          {s.avif && <source media={s.media} type="image/avif" srcset={s.avif} sizes={resolvedSizes} />}
+          <source media={s.media} srcset={s.srcset} sizes={resolvedSizes} />
+        </>
       ))}
+      {avifSrcset && <source type="image/avif" srcset={avifSrcset} sizes={resolvedSizes} />}
       <img
         src={displaySrc}
         srcset={srcset || undefined}

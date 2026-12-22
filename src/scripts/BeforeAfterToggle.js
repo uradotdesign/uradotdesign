@@ -14,10 +14,9 @@ class BeforeAfterToggle extends HTMLElement {
     this._unwatchTheme = watchTheme(this);
     const beforeSrc = this.getAttribute("before");
     const afterSrc = this.getAttribute("after");
-    const beforeAlt = this.getAttribute("before-alt") || "Before";
-    const afterAlt = this.getAttribute("after-alt") || "After";
-    const beforeLabel = this.getAttribute("before-label") || "Before";
-    const afterLabel = this.getAttribute("after-label") || "After";
+    const german = document.documentElement.lang.startsWith("de");
+    const beforeLabel = this.getAttribute("before-label") || (german ? "Vorher" : "Before");
+    const afterLabel = this.getAttribute("after-label") || (german ? "Nachher" : "After");
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -140,18 +139,28 @@ class BeforeAfterToggle extends HTMLElement {
       
       <div class="wrapper">
         <div class="container">
-          <img src="${beforeSrc}" alt="${beforeAlt}" class="image-before">
-          <img src="${afterSrc}" alt="${afterAlt}" class="image-after">
+          <img class="image-before">
+          <img class="image-after">
         </div>
         <div class="controls">
           <div class="switcher">
             <div class="switcher-indicator"></div>
-            <label for="toggle" class="switcher-label before">${beforeLabel}</label>
-            <label for="toggle" class="switcher-label after">${afterLabel}</label>
+            <label for="toggle" class="switcher-label before"></label>
+            <label for="toggle" class="switcher-label after"></label>
           </div>
         </div>
       </div>
     `;
+    // Treat all CMS values as data, including quotes and markup in alt text.
+    for (const [side, src, label] of [
+      ["before", beforeSrc, beforeLabel],
+      ["after", afterSrc, afterLabel],
+    ]) {
+      const image = this.shadowRoot.querySelector(".image-" + side);
+      image.alt = this.getAttribute(side + "-alt") ?? label;
+      if (src) image.src = src;
+      this.shadowRoot.querySelector(".switcher-label." + side).textContent = label;
+    }
   }
 }
 
