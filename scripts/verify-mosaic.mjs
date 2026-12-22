@@ -30,7 +30,7 @@ try {
       return route.fulfill({
         contentType: "text/html",
         body:
-          '<script type="importmap">' +
+          '<style>body { font: 500 13px/1.5 "Studio Test", sans-serif; }</style><script type="importmap">' +
           JSON.stringify({ imports }) +
           '</script><div id="mount"></div><div id="body"></div>',
       });
@@ -120,6 +120,14 @@ try {
   }
   await click("← Earlier");
   await page.getByLabel("Caption (EN)").fill("Photo & <text>");
+  const studioFont = await page.locator("body").evaluate((el) => getComputedStyle(el).fontFamily);
+  for (const selector of ["h2", "label", "button", "select", "input[placeholder]", "figcaption"]) {
+    const family = await page
+      .locator(`.ura-composer ${selector}`)
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontFamily);
+    assert.equal(family, studioFont, `Studio font for ${selector}`);
+  }
   await click("DE");
   await page.getByLabel("Caption (DE)").fill("Überblick");
   await click("Insert mosaic");

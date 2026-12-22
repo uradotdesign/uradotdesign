@@ -457,9 +457,8 @@ onUnmounted(() => dialog.value?.close());
   overflow: hidden;
   background: #fff;
   color: #192535;
-  font:
-    14px/1.45 system-ui,
-    sans-serif;
+  font: inherit;
+  line-height: 1.45;
   --line: #d9dfe9;
   --ink: #344cce;
 }
@@ -578,6 +577,9 @@ onUnmounted(() => dialog.value?.close());
 }
 .ura-composer .ura-mosaic {
   margin: auto;
+}
+.ura-composer .ura-tiles .ura-tile figcaption {
+  font-family: inherit;
 }
 .ura-composer .sheet:not(.phone) .content {
   width: 78%;
