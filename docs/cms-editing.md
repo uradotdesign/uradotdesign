@@ -91,12 +91,14 @@ Directus clears the website content cache after edits, including nested footer l
 
 Contact preferences retain every selected method: email, phone and Signal. Both notification email templates show the full list. Older single-preference submissions remain readable. Inquiries managers can choose **New**, **In progress**, **Closed** or **Spam**, but cannot edit sender details or delete submissions. Arrival time is recorded automatically; missing historical dates are recovered only when the original creation activity supplies one. Opening a submission or changing its status does not send an email; creating one can trigger the configured notification flow. Do not submit production test inquiries as an editing exercise.
 
-## Blog text colors
+## Rich text colors
 
-Blog post bodies use the site's Day and Night colors in preview and on the
-published page. Pasted text and background colors may still appear in the
-Directus editor. The website ignores those inline colors and keeps headings,
-links, emphasis and alignment.
+Case studies, blog posts, pages, service descriptions and rich text blocks
+use the site's Day and Night colors in preview and on published pages.
+Pasted text and background colors may still appear in the Directus editor.
+The website ignores inline colors and keeps headings, links, emphasis and
+alignment. Use **Ura: Highlight** for emphasis that adapts to both themes.
+Custom code and embeds control their own colors.
 
 ## Styling and deployment
 

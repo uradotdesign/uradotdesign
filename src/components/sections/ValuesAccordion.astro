@@ -1,5 +1,6 @@
 ---
 import { getCompanyValues } from "../../lib/directus";
+import { richText } from "../../lib/rich-text";
 import { getCurrentLanguage, getLocalizedField } from "../../lib/i18n";
 import { t, getUI } from "../../lib/translations";
 
@@ -90,9 +91,10 @@ const values: Value[] = companyValues.map((v) => ({
                 </div>
                 
                 <!-- Right Column: Full Description -->
-                <div class="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  {value.description}
-                </div>
+                <div
+                  class="text-base md:text-lg text-muted-foreground leading-relaxed [&_a]:underline"
+                  set:html={richText(value.description)}
+                />
               </div>
             </details>
           ))
