@@ -17,6 +17,7 @@ import {
 import { getLocalizedField, type Language } from "../../../lib/i18n";
 import { getUI } from "../../../lib/translations";
 import { calculateReadingTime } from "../../../lib/reading-time";
+import { postFieldLanguage } from "../../../lib/blog-card";
 import { buildTableOfContents } from "../../../lib/toc";
 import ProgressiveImage from "../../../components/ProgressiveImage.astro";
 import PageBlocks from "../../../components/blocks/PageBlocks.astro";
@@ -39,7 +40,7 @@ const post = isPreview
   ? await getPreviewItemBySlug<BlogPost>(
       "posts",
       slug,
-      ["*", "author.*", "translations.*", ...PAGE_BLOCK_FIELDS],
+      ["*", "author.full_name", "author.photo", "translations.*", ...PAGE_BLOCK_FIELDS],
       {
         id: Astro.url.searchParams.get("id"),
         version: Astro.url.searchParams.get("version"),
@@ -57,6 +58,8 @@ const postBlocks = sortBlocks(post.blocks);
 const language = lang as Language;
 const ui = await getUI(lang);
 
+const titleLanguage = postFieldLanguage(post, "title", language);
+const contentLanguage = postFieldLanguage(post, "content", language);
 const title = getLocalizedField(post, "title", language) || post.title;
 const content = getLocalizedField(post, "content", language) || "";
 const readingTime = calculateReadingTime(content);
@@ -147,7 +150,7 @@ const articleJsonLd = {
   ...(readingTime ? { timeRequired: `PT${readingTime}M` } : {}),
   ...(post.badge ? { articleSection: post.badge, keywords: post.badge } : {}),
   mainEntityOfPage: articleUrl,
-  inLanguage: language,
+  inLanguage: contentLanguage,
 };
 const breadcrumbJsonLd = {
   "@context": "https://schema.org",
@@ -228,7 +231,7 @@ const breadcrumbJsonLd = {
             >{readingTime} {ui("blog.minRead")}</span
           >
         </div>
-        <h1 class="font-display text-5xl sm:text-8xl">{title}</h1>
+        <h1 lang={titleLanguage} class="font-display text-5xl sm:text-8xl">{title}</h1>
       </div>
     </div>
 
@@ -254,7 +257,7 @@ const breadcrumbJsonLd = {
         </div>
 
         {/* Title */}
-        <h1
+        <h1 lang={titleLanguage}
           class="font-display text-7xl sm:text-8xl lg:text-9xl mb-6 pb-4 border-b border-[var(--color-border)]"
         >
           {title}
@@ -269,10 +272,15 @@ const breadcrumbJsonLd = {
         <div class="flex items-center gap-3">
           {
             authorPhoto && (
-              <img
+              <ProgressiveImage
                 src={authorPhoto}
-                alt={authorName}
-                class="w-6 h-6 rounded-full object-cover grayscale"
+                widths={[24, 48, 72]}
+                sizes="24px"
+                width={24}
+                height={24}
+                placeholder="none"
+                alt=""
+                imgClass="w-6 h-6 rounded-full object-cover grayscale"
               />
             )
           }
@@ -284,7 +292,7 @@ const breadcrumbJsonLd = {
       {
         excerpt && (
           <div class="mb-16 max-w-3xl">
-            <p class="text-xl opacity-90 font-serif leading-relaxed">
+            <p lang={postFieldLanguage(post, "excerpt", language)} class="text-xl opacity-90 font-serif leading-relaxed">
               {excerpt}
             </p>
           </div>
@@ -312,8 +320,8 @@ const breadcrumbJsonLd = {
           </div>
         )
       }
-        <TableOfContents headings={headings} label={ui("blog.onThisPage")} />
-        <div set:html={richText(contentHtml)} />
+        <TableOfContents contentLanguage={contentLanguage} headings={headings} label={ui("blog.onThisPage")} />
+        <div lang={contentLanguage} set:html={richText(contentHtml)} />
       </div>
     </div>
   </article>

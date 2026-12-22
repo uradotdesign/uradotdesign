@@ -18,7 +18,7 @@ mock.method(globalThis, 'fetch', async (input: string | Request | URL) => {
   return Response.json({data});
 });
 mock.method(console, 'error', () => {});
-const { getSitemapRecords, getBlogPostCount } = await import('../src/lib/directus.ts');
+const { getSitemapRecords, getBlogPostCount, getFeedPosts, getBlogCards } = await import('../src/lib/directus.ts');
 const { GET: feed } = await import('../src/pages/[lang]/rss.xml.ts');
 beforeEach(() => { fail=false; count=201; requests=[]; });
 test('sitemap retrieves more than one API page without truncation or duplicates', async () => {
@@ -48,4 +48,18 @@ test('RSS distinguishes an unavailable CMS from an empty published collection', 
 test('sitemap upstream failures propagate instead of returning partial success', async () => {
   fail=true;
   await assert.rejects(getSitemapRecords('pages'));
+});
+
+test('feed excludes article bodies and uses the same stable published order as blog cards', async () => {
+  await getFeedPosts();
+  await getBlogCards({ limit: 3 });
+  assert.equal(requests.length, 2);
+  for (const { searchParams } of requests) {
+    assert.equal(JSON.parse(searchParams.get('filter')!).status._eq, 'published');
+    assert.equal(searchParams.get('sort'), '-published_date,-id');
+  }
+  const fields = requests[0].searchParams.get('fields')!;
+  assert.match(fields, /translations.excerpt/);
+  assert.doesNotMatch(fields, /content|author|\*/);
+  assert.match(requests[1].searchParams.get('fields')!, /translations.content/);
 });

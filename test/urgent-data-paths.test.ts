@@ -15,6 +15,9 @@ class FakeRedis {
   on() {
     return this;
   }
+  async mget(...keys: string[]) {
+    return Promise.all(keys.map(key => this.get(key)));
+  }
   async get(key: string) {
     if (state.getFails) throw new Error("Redis read unavailable");
     if (key.startsWith('ura:cache-generation')) return state.generation ?? null;

@@ -22,8 +22,7 @@ export function canCacheHtmlRequest(request: Request): boolean {
   const url = new URL(request.url);
   return request.method === 'GET' && /^\/(en|de)(\/|$)/.test(url.pathname) &&
     !/\.[a-z0-9]+$/i.test(url.pathname) &&
-    [...url.searchParams.keys()].every(key => key === 'page') &&
-    (!url.searchParams.has('page') || /^[1-9]\d{0,4}$/.test(url.searchParams.get('page')!)) &&
+    (!url.search || (/^\/(en|de)\/blog\/?$/.test(url.pathname) && /^\?page=[1-9]\d{0,4}$/.test(url.search))) &&
     !['cookie', 'authorization', 'range', 'if-none-match', 'if-modified-since'].some(key => request.headers.has(key)) &&
     !/no-cache|no-store/i.test(request.headers.get('cache-control') || '');
 }

@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getBlogPosts } from "../../lib/directus.ts";
+import { getFeedPosts } from "../../lib/directus.ts";
 import { getLocalizedField, type Language } from "../../lib/i18n.ts";
 
 export const prerender = false;
@@ -42,19 +42,14 @@ export const GET: APIRoute = async ({ params, site }) => {
 
   let posts;
   try {
-    posts = await getBlogPosts({
-    filter: { status: { _eq: "published" } },
-    sort: ["-published_date"],
-    limit: 50,
-    fields: ["title", "slug", "excerpt", "published_date", "translations.*"],
-    });
+    posts = await getFeedPosts();
   } catch {
     return new Response('Feed temporarily unavailable', {
       status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '60' },
     });
   }
 
-  const items = (posts as any[])
+  const items = posts
     .filter((p) => p?.slug)
     .map((p) => {
       const title = getLocalizedField(p, "title", lang) || p.title || "";
@@ -79,9 +74,9 @@ export const GET: APIRoute = async ({ params, site }) => {
     .join("\n");
 
   const lastBuild =
-    (posts as any[])[0]?.published_date &&
-    !Number.isNaN(new Date((posts as any[])[0].published_date).getTime())
-      ? new Date((posts as any[])[0].published_date).toUTCString()
+    posts[0]?.published_date &&
+    !Number.isNaN(new Date(posts[0].published_date).getTime())
+      ? new Date(posts[0].published_date).toUTCString()
       : new Date().toUTCString();
 
   const body = `<?xml version="1.0" encoding="UTF-8"?>

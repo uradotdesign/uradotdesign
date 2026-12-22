@@ -4,11 +4,12 @@ import type { TocHeading } from "../../lib/toc";
 interface Props {
   headings: TocHeading[];
   label: string;
+  contentLanguage?: string;
   /** Hide below this many headings (a 1-2 item TOC is just noise). */
   minHeadings?: number;
 }
 
-const { headings, label, minHeadings = 3 } = Astro.props;
+const { headings, label, contentLanguage, minHeadings = 3 } = Astro.props;
 const show = headings.length >= minHeadings;
 ---
 
@@ -21,7 +22,7 @@ const show = headings.length >= minHeadings;
       <p class="text-xs font-semibold uppercase tracking-wider opacity-90 mb-4">
         {label}
       </p>
-      <ol class="space-y-2 text-sm leading-snug">
+      <ol lang={contentLanguage} class="space-y-2 text-sm leading-snug">
         {headings.map((h) => (
           <li class={h.level === 3 ? "pl-4" : ""}>
             <a

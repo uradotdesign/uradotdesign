@@ -1,37 +1,14 @@
 ---
-import { getBlogPosts } from "../../lib/directus";
-import { getCurrentLanguage, getLocalizedField } from "../../lib/i18n";
+import { getBlogCards } from "../../lib/directus";
+import { getCurrentLanguage } from "../../lib/i18n";
 import { getUI } from "../../lib/translations";
-import { calculateReadingTime } from "../../lib/reading-time";
 
 const currentLang = getCurrentLanguage(Astro.url);
 const ui = await getUI(currentLang);
 const heading = ui("latest.heading");
 const minRead = ui("blog.minRead");
 
-const rawArticles = await getBlogPosts({
-  limit: 3,
-  filter: { status: { _eq: "published" } },
-  sort: ["-published_date"],
-  fields: [
-    "id",
-    "title",
-    "slug",
-    "published_date",
-    "excerpt",
-    "content",
-    "translations.*",
-  ],
-});
-
-const articles = rawArticles.map((post) => ({
-  ...post,
-  title: getLocalizedField(post, "title", currentLang) || post.title,
-  excerpt: getLocalizedField(post, "excerpt", currentLang) || post.excerpt,
-  readingTime: calculateReadingTime(
-    getLocalizedField(post, "content", currentLang) || ""
-  ),
-}));
+const articles = await getBlogCards({ limit: 3 });
 ---
 
 <section
@@ -55,10 +32,11 @@ const articles = rawArticles.map((post) => ({
             <div class="space-y-6">
               <h3 class="text-2xl font-medium leading-tight">
                 <a
+                  lang={post[currentLang].titleLanguage}
                   href={`/${currentLang}/blog/${post.slug}`}
                   class="hover:underline decoration-1 underline-offset-4"
                 >
-                  {post.title}
+                  {post[currentLang].title}
                 </a>
               </h3>
             </div>
@@ -74,9 +52,9 @@ const articles = rawArticles.map((post) => ({
                   }
                 )}
               </time>
-              {post.readingTime > 0 && (
+              {post[currentLang].readingTime > 0 && (
                 <span>
-                  {post.readingTime} {minRead}
+                  {post[currentLang].readingTime} {minRead}
                 </span>
               )}
             </div>

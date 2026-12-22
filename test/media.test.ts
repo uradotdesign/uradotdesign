@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicDirectusUrl } from '../src/lib/config.ts';
-import { withMediaIndex, placementAlt, canServeAvif, mediaAlt } from '../src/lib/media.ts';
-import { getOptimizedAssetUrl, getAssetThumbUrl, buildAssetSrcSet } from '../src/lib/directus.ts';
+import { withMediaIndex, placementAlt, focalPosition, mediaObjectPosition, canServeAvif, mediaAlt } from '../src/lib/media.ts';
+import { getAssetMeta, getFileMetadata, getOptimizedAssetUrl, getAssetThumbUrl, buildAssetSrcSet } from '../src/lib/directus.ts';
 import { sharedMedia } from '../src/lib/shared-media.ts';
 import { richText } from '../src/lib/rich-text.ts';
 
@@ -102,4 +102,17 @@ test('unsized editorial images use native dimensions and cap responsive candidat
     assert.doesNotMatch(buildAssetSrcSet(src)!, /800w/);
   });
   withMediaIndex(files, () => assert.doesNotMatch(getOptimizedAssetUrl(src)!, /&v=/), 'en', true);
+});
+
+test('the render index supplies localized metadata and converts pixel focal points to percentages', async () => {
+  const file = { ...translated[id], width: 800, height: 600, focal_point_x: 200, focal_point_y: 0 };
+  await withMediaIndex({ [id]: file }, async () => {
+    assert.deepEqual(await getFileMetadata(id), {
+      type: file.type, modified_on: new Date(file.version).toISOString(),
+    });
+    assert.deepEqual(await getAssetMeta(id), { alt: file.alt_de, focalX: 25, focalY: 0 });
+    assert.equal(mediaObjectPosition(id), '25% 0%');
+  }, 'de');
+  assert.deepEqual(focalPosition({ ...file, width: 0, focal_point_y: null }), { focalX: 50, focalY: 50 });
+  assert.deepEqual(focalPosition({ ...file, focal_point_x: -1, focal_point_y: 700 }), { focalX: 0, focalY: 100 });
 });
