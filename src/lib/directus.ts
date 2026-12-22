@@ -21,8 +21,9 @@ import {
   BLOCK_NESTED_SORT,
 } from "./blocks.ts";
 import { remember } from "./redis.ts";
+import { blogCard, type BlogCard } from "./blog-card.ts";
 import { requestMemo } from "./request-cache.ts";
-import { mediaAlt, mediaId, mediaInfo, versionDerivative, type MediaIndex } from "./media.ts";
+import { focalPosition, localizedFileAlt, mediaId, mediaInfo, versionDerivative, type MediaIndex } from "./media.ts";
 
 // Directus schema types live in ./directus-types and are re-exported here so
 // existing `from "../lib/directus"` imports keep working unchanged.
@@ -412,23 +413,28 @@ async function fetchSingletonHTTP<T>(
   }
 }
 
-// One bounded lookup per cache generation, not one request per image.
+const MEDIA_FIELDS = "type,modified_on,width,height,title,alt_en,alt_de,description,focal_point_x,focal_point_y";
+
+// Share one bounded lookup across the render, including hero metadata.
 // Unlisted files still render with the short, unversioned cache policy.
 export async function getMediaIndex(): Promise<MediaIndex> {
   try {
-    return await cacheConfig("media_index_v2", async () => {
+    return await cacheConfig("media_index_v3", async () => {
       const res = await fetchWithTimeout(
-        directusUrl + "/files?fields=id,modified_on,type,width,height,title,alt_en,alt_de&sort=-modified_on&limit=1000",
+        directusUrl + `/files?fields=id,${MEDIA_FIELDS}&sort=-modified_on&limit=1000`,
         { headers: directusToken ? { Authorization: "Bearer " + directusToken } : {} }
       );
       if (!res.ok) throw new Error("Media index unavailable");
       const files: MediaIndex = {};
-      for (const file of (await res.json()).data) {
-        const version = Date.parse(file.modified_on);
-        if (Number.isFinite(version)) files[file.id] = {
-          version, type: file.type, width: file.width, height: file.height,
-          title: file.title, alt_en: file.alt_en, alt_de: file.alt_de,
-        };
+      for (const { id, modified_on, ...fields } of (await res.json()).data) {
+        const version = Date.parse(modified_on);
+        if (!Number.isFinite(version)) continue;
+        // Most files have no focal point or description. Omit empty metadata
+        // from the index read on every uncached render (zero is meaningful).
+        for (const name of Object.keys(fields)) {
+          if (fields[name] == null || fields[name] === "") delete fields[name];
+        }
+        files[id] = { ...fields, version };
       }
       return files;
     }, 300);
@@ -437,30 +443,33 @@ export async function getMediaIndex(): Promise<MediaIndex> {
   }
 }
 
-// Helper function to get file metadata (including MIME type)
-export async function getFileMetadata(
-  fileId: string | undefined
-): Promise<{ type: string; filename_download: string; modified_on?: string } | null> {
-  if (!fileId) return null;
-  try {
-    const response = await fetchWithTimeout(`${directusUrl}/files/${fileId}`, {
-      headers: directusToken
-        ? { Authorization: `Bearer ${directusToken}` }
-        : {},
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return data?.data
-      ? {
-          type: data.data.type,
-          filename_download: data.data.filename_download,
-          modified_on: data.data.modified_on,
-        }
-      : null;
-  } catch (error) {
-    console.error("Error fetching file metadata:", error);
-    return null;
-  }
+// For an unindexed file, share the fallback across metadata consumers.
+async function fileInfo(fileId: string) {
+  const indexed = mediaInfo(fileId);
+  if (indexed) return indexed;
+  return cacheConfig(`media_file_v3:${fileId}`, async (): Promise<MediaIndex[string] | null> => {
+    try {
+      const response = await fetchWithTimeout(
+        `${directusUrl}/files/${encodeURIComponent(fileId)}?fields=${MEDIA_FIELDS}`,
+        { headers: directusToken ? { Authorization: "Bearer " + directusToken } : {} }
+      );
+      if (!response.ok) return null;
+      const { data } = await response.json();
+      if (!data) return null;
+      const { modified_on, ...fields } = data;
+      return { ...fields, version: Date.parse(modified_on) || 0 };
+    } catch {
+      return null;
+    }
+  }, 300);
+}
+
+export async function getFileMetadata(fileId?: string | null) {
+  const file = fileId ? await fileInfo(fileId) : null;
+  return file ? {
+    type: file.type,
+    modified_on: file.version ? new Date(file.version).toISOString() : undefined,
+  } : null;
 }
 
 export interface AssetMeta {
@@ -469,48 +478,13 @@ export interface AssetMeta {
   focalY: number;
 }
 
-/**
- * Cached file metadata for alt text + focal point. The public role exposes
- * title/description/focal_point_x/focal_point_y on directus_files.
- * The revalidation flow also watches file edits and uploads.
- */
-export async function getAssetMeta(
-  fileId?: string | null
-): Promise<AssetMeta | null> {
-  if (!fileId) return null;
-  const meta = await cacheConfig(
-    `asset_meta:${fileId}`,
-    async () => {
-      try {
-        const res = await fetchWithTimeout(
-          `${directusUrl}/files/${fileId}?fields=title,description,focal_point_x,focal_point_y`,
-          {
-            headers: directusToken
-              ? { Authorization: `Bearer ${directusToken}` }
-              : {},
-          }
-        );
-        if (!res.ok) return null;
-        const data = (await res.json())?.data;
-        if (!data) return null;
-        const clamp = (n: unknown) => {
-          const v = typeof n === "number" ? n : Number(n);
-          return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 50;
-        };
-        return {
-          alt: String(data.description?.trim() || data.title || "").trim(),
-          focalX: data.focal_point_x == null ? 50 : clamp(data.focal_point_x),
-          focalY: data.focal_point_y == null ? 50 : clamp(data.focal_point_y),
-        };
-      } catch {
-        return null;
-      }
-    },
-    3600
-  );
-  // The metadata cache is shared across languages.
-  const alt = mediaAlt(fileId);
-  return alt ? { focalX: 50, focalY: 50, ...meta, alt } : meta;
+export async function getAssetMeta(fileId?: string | null): Promise<AssetMeta | null> {
+  const file = fileId ? await fileInfo(fileId) : null;
+  // Resolve language after the shared cache lookup.
+  return file ? {
+    alt: localizedFileAlt(file) || file.description?.trim() || file.title?.trim() || "",
+    ...focalPosition(file),
+  } : null;
 }
 
 // Page-level fields fetched for the block builder (localized wrappers + legacy).
@@ -764,36 +738,34 @@ export async function getServiceRelations(serviceId: number) {
 }
 
 // Blog Posts helpers
-export async function getBlogPosts(options?: {
-  limit?: number;
-  offset?: number;
-  filter?: DirectusFilter;
-  sort?: string[];
-  fields?: string[];
-}) {
-  const cacheKey = createCacheKey("posts", {
-    limit: options?.limit ?? null,
-    offset: options?.offset ?? null,
-    filter: options?.filter ?? null,
-    sort: options?.sort ?? ["-published_date"],
-    fields: options?.fields ?? null,
-  });
+const BLOG_SORT = ["-published_date", "-id"];
+const CARD_FIELDS = [
+  "slug", "published_date", "badge", "title", "content",
+  "translations.languages_code", "translations.title", "translations.content",
+];
 
-  return cacheConfig(cacheKey, () =>
-    fetchCollection<BlogPost>("posts", {
-      limit: options?.limit,
-      offset: options?.offset,
-      filter: options?.filter,
-      sort: options?.sort ?? ["-published_date"],
-      fields: options?.fields,
-    })
-  );
+export function getBlogCards({ limit, offset = 0, listing = false }: {
+  limit: number; offset?: number; listing?: boolean;
+}) {
+  const key = createCacheKey("blog_cards", { limit, offset, listing });
+  return cacheConfig(key, async () => {
+    const posts = await fetchCollection<BlogPost>("posts", {
+      limit, offset, sort: BLOG_SORT,
+      fields: listing ? [...CARD_FIELDS, "cover_image", "excerpt", "translations.excerpt",
+        "author.full_name", "author.photo"] : CARD_FIELDS,
+    });
+    return posts.map(blogCard);
+  });
 }
 
-/**
- * Counts published (or filtered) blog posts for pagination. Fetches only `id`
- * so the payload stays tiny, and caches the result like other config reads.
- */
+export function getFeedPosts() {
+  return cacheConfig("blog_feed", () => fetchCollection<BlogPost>("posts", {
+    sort: BLOG_SORT, limit: 50,
+    fields: ["slug", "published_date", "title", "excerpt",
+      "translations.languages_code", "translations.title", "translations.excerpt"],
+  }));
+}
+
 export async function getBlogPostCount(
   filter: DirectusFilter = { status: { _eq: "published" } }
 ): Promise<number> {
@@ -813,6 +785,8 @@ export async function getSitemapRecords(collection: 'pages' | 'posts' | 'case_st
     const all: Record<string, any>[] = [];
     let after: string | number | undefined;
     const fields = ['id', 'slug', 'date_updated'];
+    if (collection === 'posts') fields.push('published_date');
+    if (collection === 'pages') fields.push('date_created');
     for (;;) {
       const rows = await fetchCollection<Record<string, any>>(collection, {
         fields, sort: ['id'], limit: 100,
@@ -833,7 +807,7 @@ export async function getBlogPostBySlug(slug: string) {
       limit: 1,
       filter: { slug: { _eq: slug } },
       sort: ["-published_date"],
-      fields: ["*", "author.*", "translations.*", ...PAGE_BLOCK_FIELDS],
+      fields: ["*", "author.full_name", "author.photo", "translations.*", ...PAGE_BLOCK_FIELDS],
     });
     if (post) sortBlocks(post.blocks);
     return post || null;
@@ -1016,18 +990,6 @@ export async function getCaseStudyCategories() {
   );
 }
 
-const RELATED_POST_FIELDS = [
-  "id",
-  "title",
-  "slug",
-  "published_date",
-  "excerpt",
-  "badge",
-  "content",
-  "cover_image",
-  "translations.*",
-];
-
 /**
  * Returns published posts related to the given one, never including itself.
  *
@@ -1043,13 +1005,13 @@ export async function getRelatedBlogPosts(options: {
   slug: string;
   badge?: string | null;
   limit?: number;
-}): Promise<BlogPost[]> {
+}): Promise<BlogCard[]> {
   const { slug, badge, limit = 3 } = options;
   const base: DirectusFilter = {
     status: { _eq: "published" },
     slug: { _neq: slug },
   };
-  const cacheKey = createCacheKey("posts_related", {
+  const cacheKey = createCacheKey("blog_cards_related", {
     slug,
     badge: badge ?? null,
     limit,
@@ -1072,8 +1034,8 @@ export async function getRelatedBlogPosts(options: {
       add(
         await fetchCollection<BlogPost>("posts", {
           filter: { ...base, badge: { _eq: badge } },
-          sort: ["-published_date"],
-          fields: RELATED_POST_FIELDS,
+          sort: BLOG_SORT,
+          fields: CARD_FIELDS,
           limit,
         })
       );
@@ -1083,14 +1045,14 @@ export async function getRelatedBlogPosts(options: {
       add(
         await fetchCollection<BlogPost>("posts", {
           filter: base,
-          sort: ["-published_date"],
-          fields: RELATED_POST_FIELDS,
+          sort: BLOG_SORT,
+          fields: CARD_FIELDS,
           limit: limit + 1,
         })
       );
     }
 
-    return collected.slice(0, limit);
+    return collected.slice(0, limit).map(blogCard);
   });
 }
 

@@ -3,6 +3,7 @@ import { publicDirectusUrl } from "./config.ts";
 
 export type MediaIndex = Record<string, {
   version: number; type: string; title?: string; width?: number; height?: number;
+  description?: string | null; focal_point_x?: number | null; focal_point_y?: number | null;
   alt_en?: string | null; alt_de?: string | null;
 }>;
 const index = new AsyncLocalStorage<{ files: MediaIndex; language: string; preview: boolean }>();
@@ -13,7 +14,28 @@ export const mediaInfo = (id?: string | null) => id ? index.getStore()?.files[id
 export function mediaAlt(idOrUrl?: string | null) {
   if (!idOrUrl) return "";
   const file = mediaInfo(mediaId(idOrUrl) ?? idOrUrl);
+  return localizedFileAlt(file);
+}
+
+export function localizedFileAlt(file?: Partial<MediaIndex[string]>) {
   return (index.getStore()?.language === "de" ? file?.alt_de : file?.alt_en)?.trim() || "";
+}
+
+// Directus stores the focal point in source pixels. CSS object-position
+// expects a percentage of each axis, including when the coordinate is zero.
+export function mediaObjectPosition(id: string) {
+  const { focalX, focalY } = focalPosition(mediaInfo(id));
+  return `${focalX}% ${focalY}%`;
+}
+
+export function focalPosition(file?: Partial<MediaIndex[string]> | null) {
+  const percent = (coordinate?: number | null, size?: number) =>
+    coordinate != null && Number.isFinite(coordinate) && size && size > 0
+      ? Math.min(100, Math.max(0, Math.round(coordinate / size * 10000) / 100)) : 50;
+  return {
+    focalX: percent(file?.focal_point_x, file?.width),
+    focalY: percent(file?.focal_point_y, file?.height),
+  };
 }
 
 export function canServeAvif(src?: string | null) {

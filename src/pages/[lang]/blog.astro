@@ -1,13 +1,13 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import {
-  getBlogPosts,
+  getBlogCards,
   getBlogPostCount,
   getAssetUrl,
   getAssetThumbUrl,
 } from "../../lib/directus";
-import { getLocalizedField, type Language } from "../../lib/i18n";
-import { calculateReadingTime } from "../../lib/reading-time";
+import { type Language } from "../../lib/i18n";
+import { mediaObjectPosition } from "../../lib/media";
 import ProgressiveImage from "../../components/ProgressiveImage.astro";
 
 export const prerender = false;
@@ -78,20 +78,8 @@ const currentPage =
 const offset = currentPage === 1 ? 0 : PAGE_ONE_TOTAL + (currentPage - 2) * POSTS_PER_PAGE;
 const limit = currentPage === 1 ? PAGE_ONE_TOTAL : POSTS_PER_PAGE;
 
-const rawArticles = await getBlogPosts({
-  filter,
-  sort: ["-published_date"],
-  offset,
-  limit,
-  fields: ["id", "title", "slug", "excerpt", "content", "cover_image", "published_date", "badge", "author.full_name", "author.photo", "translations.*"],
-});
-
-const articles = rawArticles.map((a) => ({
-  ...a,
-  title: getLocalizedField(a, "title", lang) || a.title,
-  excerpt: getLocalizedField(a, "excerpt", lang) || a.excerpt,
-  content: getLocalizedField(a, "content", lang) || "",
-}));
+const cards = await getBlogCards({ limit, offset, listing: true });
+const articles = cards.map(card => ({ ...card, ...card[lang] }));
 
 // Featured post only leads the first page; later pages are grid-only.
 const featuredArticle = currentPage === 1 ? articles[0] : undefined;
@@ -168,6 +156,7 @@ const blogJsonLd = {
               {featuredArticle.cover_image ? (
                 <ProgressiveImage
                   src={getAssetUrl(featuredArticle.cover_image)}
+                  objectPosition={mediaObjectPosition(featuredArticle.cover_image)}
                   lqip={getAssetThumbUrl(getAssetUrl(featuredArticle.cover_image))}
                   placeholder="blur"
                   fill
@@ -192,17 +181,17 @@ const blogJsonLd = {
                     </span>
                   )}
                   <span class="text-sm font-mono opacity-60">
-                    {calculateReadingTime(featuredArticle.content || "")}{" "}
+                    {featuredArticle.readingTime}{" "}
                     {copy.minReadLong}
                   </span>
                 </div>
 
                 <h2 class="font-display text-4xl sm:text-5xl lg:text-6xl mb-6 leading-tight">
-                  <span class="post-card-title">{featuredArticle.title}</span>
+                  <span lang={featuredArticle.titleLanguage} class="post-card-title">{featuredArticle.title}</span>
                 </h2>
 
                 {featuredArticle.excerpt && (
-                  <p class="text-lg opacity-80 max-w-xl font-serif leading-relaxed">
+                  <p lang={featuredArticle.excerptLanguage} class="text-lg opacity-80 max-w-xl font-serif leading-relaxed">
                     {featuredArticle.excerpt}
                   </p>
                 )}
@@ -210,16 +199,18 @@ const blogJsonLd = {
 
               <div class="flex items-center justify-between pt-8 mt-8 border-t border-[var(--color-border)]">
                 <div class="flex items-center gap-4">
-                  {featuredArticle.author &&
-                    typeof featuredArticle.author === "object" && (
+                  {featuredArticle.author && (
                       <>
                         {featuredArticle.author.photo && (
-                          <img
-                            src={
-                              getAssetUrl(featuredArticle.author.photo) || ""
-                            }
-                            alt={featuredArticle.author.full_name}
-                            class="w-10 h-10 rounded-full object-cover grayscale"
+                          <ProgressiveImage
+                            src={getAssetUrl(featuredArticle.author.photo)}
+                            widths={[40, 80, 120]}
+                            sizes="40px"
+                            width={40}
+                            height={40}
+                            placeholder="none"
+                            alt=""
+                            imgClass="w-10 h-10 rounded-full object-cover grayscale"
                           />
                         )}
                         <span class="text-sm font-medium">
@@ -283,12 +274,14 @@ const blogJsonLd = {
                 {/* Image */}
                 <a
                   href={`/${lang}/blog/${article.slug}`}
+                  lang={article.titleLanguage}
                   aria-label={article.title}
                   class="relative aspect-[4/3] overflow-hidden bg-gray-100 dark:bg-gray-900 mb-6"
                 >
                   {article.cover_image ? (
                     <ProgressiveImage
                       src={getAssetUrl(article.cover_image)}
+                      objectPosition={mediaObjectPosition(article.cover_image)}
                       lqip={getAssetThumbUrl(getAssetUrl(article.cover_image))}
                       placeholder="blur"
                       fill
@@ -330,6 +323,7 @@ const blogJsonLd = {
                   <h3 class="font-display text-2xl lg:text-3xl mb-3 leading-tight">
                     <a
                       href={`/${lang}/blog/${article.slug}`}
+                      lang={article.titleLanguage}
                       class="post-card-title"
                     >
                       {article.title}
@@ -337,7 +331,7 @@ const blogJsonLd = {
                   </h3>
 
                   {article.excerpt && (
-                    <p class="text-sm opacity-70 line-clamp-2 mb-4 flex-1">
+                    <p lang={article.excerptLanguage} class="text-sm opacity-70 line-clamp-2 mb-4 flex-1">
                       {article.excerpt}
                     </p>
                   )}
@@ -351,7 +345,7 @@ const blogJsonLd = {
                       <span />
                     )}
                     <span class="text-xs font-mono opacity-60">
-                      {calculateReadingTime(article.content || "")}{" "}
+                      {article.readingTime}{" "}
                       {copy.minReadShort}
                     </span>
                   </div>

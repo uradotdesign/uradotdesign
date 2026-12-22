@@ -89,9 +89,11 @@ export async function remember<T>(
   const fenceKey = generationKey(options.namespace);
   let version: string | null = null;
   try {
-    version = await generation(client, fenceKey);
-    const cached = await client.get(finalKey);
-    if (cached) {
+    // Read the fence and envelope from one Redis snapshot. A missing fence
+    // means any surviving envelope belongs to a previous generation.
+    const [current, cached] = await client.mget(fenceKey, finalKey);
+    version = current || await generation(client, fenceKey);
+    if (current && cached) {
       const entry = JSON.parse(cached);
       if (entry?.generation === version) return entry.data as T;
     }
@@ -119,7 +121,7 @@ export async function remember<T>(
       }
       return data;
     } finally {
-      inflight.delete(inflightKey);
+      if (options.coalesce !== false) inflight.delete(inflightKey);
     }
   })();
 

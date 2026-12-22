@@ -23,8 +23,12 @@ test('real Redis fences old writes and coalescing across application instances',
     finish('old');
     assert.equal(await old, 'old');
     assert.equal(await second.remember('item', async () => 'unexpected', { namespace }), 'new');
+    await first.getRedisClient().del(`${first.CACHE_GENERATION_KEY}:${namespace}`);
+    assert.equal(await second.remember('item', async () => 'rebuilt', { namespace }), 'rebuilt',
+      'losing the generation must invalidate surviving cached values');
+    assert.equal(await first.remember('item', async () => 'unexpected', { namespace }), 'rebuilt');
   } finally {
-    await first.getRedisClient().del(`cache-v2:${namespace}:item`);
+    await first.getRedisClient().del(`cache-v2:${namespace}:item`, `${first.CACHE_GENERATION_KEY}:${namespace}`);
     await Promise.all([first.getRedisClient().quit(), second.getRedisClient().quit()]);
   }
 });
