@@ -105,7 +105,48 @@ try {
     { studio: "./" + PATCHED_EDITOR, registry: "./" + files.find((n) => /^extensions-.*\.js$/.test(n)) }
   );
   const click = (text) => page.getByRole("button", { name: text, exact: true }).click();
+  // The detached editor must follow Studio's active theme, including a live switch.
+  await page.addStyleTag({
+    content: `
+      body {
+        color-scheme: light;
+        --theme--primary: #125678;
+        --theme--border-radius: 11px;
+        --theme--form--field--input--background: white;
+        --theme--form--field--input--background-subdued: #effaff;
+      }
+      body.dark {
+        color-scheme: dark;
+        --theme--primary: #50aacc;
+        --theme--border-radius: 6px;
+        --theme--form--field--input--background: #102030;
+        --theme--form--field--input--background-subdued: #182838;
+      }`,
+  });
+  const dialog = page.locator(".ura-composer");
+  const theme = (dark) => page.evaluate((value) => document.body.classList.toggle("dark", value), dark);
+  const background = (selector) =>
+    dialog.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  const day = await background(".sheet");
+  assert.equal(await background("select"), "rgb(255, 255, 255)");
+  await theme(true);
+  assert.equal(await dialog.evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(24, 40, 56)");
+  assert.equal(await background("select"), "rgb(16, 32, 48)");
+  assert.equal(await background(".languages [aria-pressed=true]"), "rgb(80, 170, 204)");
+  assert.equal(await dialog.evaluate((el) => getComputedStyle(el).borderRadius), "6px");
+  assert.notEqual(await background(".sheet"), day);
+  await click("Night");
+  assert.equal(await background(".sheet"), day);
+  assert.equal(await background("select"), "rgb(16, 32, 48)");
   await click("Choose existing");
+  assert.equal(await background("input[type=search]"), "rgb(16, 32, 48)");
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const panel of ["header", "aside", "section", ".library"]) {
+    const fits = await dialog.locator(panel).evaluate((el) => el.scrollWidth <= el.clientWidth);
+    assert.ok(fits, `Horizontal overflow in ${panel}`);
+  }
+  await page.setViewportSize(viewport);
   await click("Test 1");
   await click("Test 2");
   await page
@@ -119,6 +160,13 @@ try {
     await photos.nth(2).click();
   }
   await click("← Earlier");
+  await theme(false);
+  const lightbox = dialog.getByRole("checkbox", { name: "Open photos in a lightbox" });
+  await lightbox.focus();
+  await lightbox.press("Space");
+  assert.equal(await lightbox.isChecked(), true);
+  assert.equal(await background("button.primary"), "rgb(18, 86, 120)");
+  assert.equal(await dialog.evaluate((el) => getComputedStyle(el).borderRadius), "11px");
   await page.getByLabel("Caption (EN)").fill("Photo & <text>");
   const studioFont = await page.locator("body").evaluate((el) => getComputedStyle(el).fontFamily);
   for (const selector of ["h2", "label", "button", "select", "input[placeholder]", "figcaption"]) {
@@ -135,6 +183,7 @@ try {
   assert.match(saved, /^<p>Before<\/p><figure data-ura-mosaic="[^"]+"><\/figure><p>After<\/p>$/);
   const unpack = (html) => JSON.parse(decodeURIComponent(html.match(/data-ura-mosaic="([^"]+)"/)[1]));
   const data = unpack(saved);
+  assert.equal(data.lightbox, true);
   assert.deepEqual(
     data.photos.map((p) => Number(p.id.slice(-2))),
     [1, 10, 2]
@@ -146,7 +195,7 @@ try {
   await click("Update mosaic");
   assert.equal(unpack(await page.evaluate(() => window.reopen())).layout, "staggered");
   assert.deepEqual(errors, []);
-  console.log("Verified toolbar, upload, library, order, localization, normalization and editing.");
+  console.log("Verified Studio themes, mobile layout, upload, library, order, localization and editing.");
 } finally {
   await browser.close();
 }
