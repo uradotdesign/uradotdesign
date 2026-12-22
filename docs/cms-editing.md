@@ -95,9 +95,11 @@ Contact preferences retain every selected method: email, phone and Signal. Both 
 
 Case studies, blog posts, pages, service descriptions and rich text blocks
 use the site's Day and Night colors in preview and on published pages.
-Pasted text and background colors may still appear in the Directus editor.
-The website ignores inline colors and keeps headings, links, emphasis and
-alignment. Use **Ura: Highlight** for emphasis that adapts to both themes.
+Directus strips inline text and background colors when you paste formatted
+HTML in the visual editor, including via the toolbar and paste comparison.
+Existing content and manual raw HTML edits are unchanged. The website also
+ignores inline colors on output. Use **Ura: Highlight** for emphasis that
+adapts to both themes.
 Custom code and embeds control their own colors.
 
 ## Styling and deployment

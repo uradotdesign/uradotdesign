@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ORIGINAL_NAME, PATCHED_ROUTER, ROUTER_NAME, patchApp, patchPicker, patchedAssetName } from '../scripts/patch-directus-picker.mjs';
+import { ORIGINAL_NAME, PATCHED_ROUTER, ROUTER_NAME, patchApp, patchEditor, patchPicker, patchedAssetName } from '../scripts/patch-directus-picker.mjs';
 
 test('refreshed shared dependencies preserve the exact Directus resolver filename contract', () => {
   for (const name of ['@directus_extensions-sdk.cAkiRQ8V.entry.js', 'vue.Cq195fCl.entry.js', 'pinia.CVv-Vm4_.entry.js']) {
@@ -36,6 +36,10 @@ test('a changed Studio entry cannot redirect the patch to an unknown router', as
 
 test('an unknown upstream bundle cannot receive the production picker patch', () => {
   assert.throws(() => patchPicker('some-new-upstream-release'), /Unreviewed Directus app bundle/);
+});
+
+test('an unreviewed editor bundle fails before paste hooks are installed', () => {
+  assert.throws(() => patchEditor('unknown'), /Unreviewed Directus rich text editor/);
 });
 
 test('a different app version fails before any distribution files are changed', async () => {

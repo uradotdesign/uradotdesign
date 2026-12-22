@@ -39,7 +39,7 @@ services:
       retries: 10
 
   directus:
-    image: ura-directus:12.7.0-ura.1
+    image: ura-directus:12.7.0-ura.2
     build:
       context: .
       dockerfile: Dockerfile.directus
