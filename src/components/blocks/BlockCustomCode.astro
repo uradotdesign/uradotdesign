@@ -1,4 +1,5 @@
 ---
+import { sharedMedia } from '../../lib/shared-media';
 import type { Language } from '../../lib/i18n';
 
 interface Props {
@@ -25,7 +26,7 @@ const wrapClass = full
     <section class="py-16 lg:py-24">
       <div class={`cc-block ${wrapClass}`}>
         {css && <style set:html={css} />}
-        {html && <Fragment set:html={html} />}
+        {html && <Fragment set:html={sharedMedia(html)} />}
         {js && <script is:inline set:html={js} />}
       </div>
     </section>

@@ -6,9 +6,8 @@ import {
   getHeaderSettings,
   getFooterSettings,
   getAssetUrl,
-  buildAssetSrcSet,
-  getOptimizedAssetUrl,
 } from "../lib/directus";
+import ProgressiveImage from "./ProgressiveImage.astro";
 import { getCurrentLanguage, getLocalizedField } from "../lib/i18n";
 import { t, getUI } from "../lib/translations";
 import { getWeather } from "../lib/weather";
@@ -200,9 +199,8 @@ const copyrightText = localized("copyright_text");
       class="footer-bg-light absolute inset-0"
     >
       {bgImageLight && (
-        <img src={getOptimizedAssetUrl(bgImageLight, { width: 1600 })}
-          srcset={buildAssetSrcSet(bgImageLight)} sizes="100vw" alt=""
-          class="absolute inset-0 w-full h-full object-cover object-bottom" loading="lazy" decoding="async" />
+        <ProgressiveImage src={bgImageLight} placeholder="none" sizes="100vw" alt=""
+          imgClass="absolute inset-0 w-full h-full object-cover object-bottom" />
       )}
       {bgImageLight && (
         <div
@@ -216,9 +214,8 @@ const copyrightText = localized("copyright_text");
       class="footer-bg-dark absolute inset-0"
     >
       {bgImageDark && (
-        <img src={getOptimizedAssetUrl(bgImageDark, { width: 1600 })}
-          srcset={buildAssetSrcSet(bgImageDark)} sizes="100vw" alt=""
-          class="absolute inset-0 w-full h-full object-cover object-bottom" loading="lazy" decoding="async" />
+        <ProgressiveImage src={bgImageDark} placeholder="none" sizes="100vw" alt=""
+          imgClass="absolute inset-0 w-full h-full object-cover object-bottom" />
       )}
       {bgImageDark && (
         <div

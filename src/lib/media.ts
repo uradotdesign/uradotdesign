@@ -1,10 +1,25 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { publicDirectusUrl } from "./config.ts";
 
-export type MediaIndex = Record<string, { version: number; type: string }>;
-const index = new AsyncLocalStorage<MediaIndex>();
-export const withMediaIndex = <T>(files: MediaIndex, render: () => T) => index.run(files, render);
-export const mediaInfo = (id?: string | null) => id ? index.getStore()?.[id] : undefined;
+export type MediaIndex = Record<string, {
+  version: number; type: string; title?: string; width?: number; height?: number;
+  alt_en?: string | null; alt_de?: string | null;
+}>;
+const index = new AsyncLocalStorage<{ files: MediaIndex; language: string; preview: boolean }>();
+export const withMediaIndex = <T>(files: MediaIndex, render: () => T, language = "en", preview = false) =>
+  index.run({ files, language, preview }, render);
+export const mediaInfo = (id?: string | null) => id ? index.getStore()?.files[id] : undefined;
+
+export function mediaAlt(idOrUrl?: string | null) {
+  if (!idOrUrl) return "";
+  const file = mediaInfo(mediaId(idOrUrl) ?? idOrUrl);
+  return (index.getStore()?.language === "de" ? file?.alt_de : file?.alt_en)?.trim() || "";
+}
+
+export function canServeAvif(src?: string | null) {
+  return !!src && !src.includes("?") &&
+    /^image\/(jpeg|png|webp)$/.test(mediaInfo(mediaId(src))?.type || "");
+}
 
 // An explicitly empty local alternative marks a decorative placement.
 // Missing translations still fall back to the existing editorial copy.
@@ -15,7 +30,7 @@ export function placementAlt(rows: { languages_code: string; alt?: string | null
 }
 
 const prefix = publicDirectusUrl + "/assets/";
-function mediaId(src: string) {
+export function mediaId(src: string) {
   if (!src.startsWith(prefix)) return;
   return /^([0-9a-f-]{36})(?:\.[a-z0-9]+)?(?:\?|$)/i.exec(src.slice(prefix.length))?.[1];
 }
@@ -23,6 +38,7 @@ function mediaId(src: string) {
 // Only version derivatives of known public CMS images. Leave originals,
 // previews, private token URLs and external embeds on their original policy.
 export function versionDerivative(src: string) {
+  if (index.getStore()?.preview) return src;
   const info = mediaInfo(mediaId(src));
   return info?.version && /^image\/(jpeg|png|webp|avif)$/.test(info.type)
     ? src + "&v=" + info.version : src;
@@ -30,13 +46,26 @@ export function versionDerivative(src: string) {
 
 export function editorialImage(attrs: Record<string, string>) {
   const id = mediaId(attrs.src || "");
-  if (!id || attrs.srcset) return attrs;
+  if (!id) return attrs;
+  const alt = mediaAlt(id);
+  // Directus copies the file title when inserting images. Keep explicit
+  // placement text, including an empty alternative for decoration.
+  if (alt && (attrs.alt == null || attrs.alt === mediaInfo(id)?.title)) {
+    attrs = { ...attrs, alt };
+  }
+  if (attrs.srcset) return attrs;
   const url = new URL(attrs.src);
-  const width = Number(url.searchParams.get("width"));
-  const height = Number(url.searchParams.get("height"));
+  const file = mediaInfo(id);
+  let width = Number(url.searchParams.get("width"));
+  let height = Number(url.searchParams.get("height"));
+  if (!url.search && file?.width && file.height) {
+    const scale = Math.min(1, 2400 / Math.max(file.width, file.height));
+    width = Math.round(file.width * scale);
+    height = Math.round(file.height * scale);
+  }
   if (![width, height].every(n => Number.isInteger(n) && n > 0 && n <= 2400)
     || [...url.searchParams.keys()].some(k => !["width", "height"].includes(k))
-    || !/^image\/(jpeg|png|webp)$/.test(mediaInfo(id)?.type || "")) return attrs;
+    || !/^image\/(jpeg|png|webp)$/.test(file?.type || "")) return attrs;
   const image = (w: number) => versionDerivative(
     prefix + id + "?width=" + w + "&height=" + Math.max(1, Math.round(w * height / width)) + "&quality=80&format=webp"
   );

@@ -17,7 +17,7 @@ export function richText(value: unknown): string {
     allowedAttributes: {
       "*": ["class", "id", "lang", "dir", "title", "style"],
       a: ["href", "name", "target", "rel"],
-      img: ["src", "srcset", "alt", "width", "height", "loading", "decoding"],
+      img: ["src", "srcset", "sizes", "alt", "width", "height", "loading", "decoding"],
       th: ["colspan", "rowspan", "scope"],
       td: ["colspan", "rowspan"],
       ol: ["start", "reversed"],

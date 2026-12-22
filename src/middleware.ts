@@ -55,8 +55,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Share one in-memory memoization store across every Directus getter invoked
   // while rendering this request (layout + header + footer + page).
   const response = await renderCachedHtml(context.request, () => runWithRequestCache(async () => {
-    if (isPreview || !langMatch || !/^(GET|HEAD)$/.test(context.request.method) || /\.\w+$/.test(url.pathname)) return next();
-    return withMediaIndex(await getMediaIndex(), next);
+    if (!langMatch || !/^(GET|HEAD)$/.test(context.request.method) || /\.\w+$/.test(url.pathname)) return next();
+    return withMediaIndex(await getMediaIndex(), next, context.locals.lang, isPreview);
   }));
 
   for (const [name, value] of Object.entries(BASE_SECURITY_HEADERS)) {

@@ -1,6 +1,7 @@
 ---
+import { sharedMedia } from "../../../lib/shared-media";
 import { localizedSeo } from '../../../lib/seo';
-import { placementAlt } from "../../../lib/media";
+import { mediaAlt, placementAlt } from "../../../lib/media";
 import { richText } from '../../../lib/rich-text';
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import {
@@ -379,14 +380,14 @@ const workBreadcrumbJsonLd = {
                             dark={getAssetUrl(img.image_dark)}
                             mobileLight={getAssetUrl(img.image_mobile_light)}
                             mobileDark={getAssetUrl(img.image_mobile_dark)}
-                            alt={placementAlt(img.translations, lang, getLocalizedField(img, "alt", lang) || img.alt)}
+                            alt={placementAlt(img.translations, lang, mediaAlt(img.image_light || img.image_dark) || img.alt)}
                             class="block w-full"
                             imgClass="w-full h-auto rounded-lg"
                             sizes="(max-width: 1024px) 100vw, 50vw"
                           />
                         ))}
                         {/* custom_code is trusted admin-authored HTML/CSS/JS from Directus */}
-                        {customCode && <div class="w-full" set:html={customCode} />}
+                        {customCode && <div class="w-full" set:html={sharedMedia(customCode)} />}
                       </div>
                     );
                   })}

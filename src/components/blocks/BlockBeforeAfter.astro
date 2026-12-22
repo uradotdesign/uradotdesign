@@ -1,4 +1,5 @@
 ---
+import { mediaAlt } from '../../lib/media';
 import { getAssetUrl } from '../../lib/directus';
 import { getLocalizedField, type Language } from '../../lib/i18n';
 import { getUI } from '../../lib/translations';
@@ -13,8 +14,8 @@ const ui = await getUI(lang);
 
 const before = getAssetUrl(data.before_image);
 const after = getAssetUrl(data.after_image);
-const beforeAlt = getLocalizedField(data, 'before_alt', lang) || '';
-const afterAlt = getLocalizedField(data, 'after_alt', lang) || '';
+const beforeAlt = getLocalizedField(data, 'before_alt', lang) ?? mediaAlt(before);
+const afterAlt = getLocalizedField(data, 'after_alt', lang) ?? mediaAlt(after);
 const beforeLabel =
   getLocalizedField(data, 'before_label', lang) || ui('beforeAfter.before');
 const afterLabel =

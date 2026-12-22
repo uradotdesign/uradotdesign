@@ -1,4 +1,5 @@
 ---
+import { mediaAlt } from '../../lib/media';
 import { getAssetUrl } from '../../lib/directus';
 import { getLocalizedField, type Language } from '../../lib/i18n';
 import ProgressiveImage from '../ProgressiveImage.astro';
@@ -38,7 +39,7 @@ const colsClass = colMap[String(data.columns)] || colMap['3'];
                 <figure class="overflow-hidden">
                   <ProgressiveImage
                     src={src}
-                    alt={caption || ''}
+                    alt={mediaAlt(src) || caption || ''}
                     class="block w-full"
                     imgClass="w-full h-full object-cover aspect-[4/3]"
                   />
