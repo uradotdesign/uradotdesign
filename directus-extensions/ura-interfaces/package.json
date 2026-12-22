@@ -52,9 +52,9 @@
   },
   "devDependencies": {
     "@directus/extensions-sdk": "^18.1.2",
-    "@tiptap/core": "3.31.3",
-    "@tiptap/pm": "3.31.3",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/pm": "3.35.3",
     "typescript": "^6.0.3",
-    "vue": "3.5.43"
+    "vue": "3.5.48"
   }
 }
