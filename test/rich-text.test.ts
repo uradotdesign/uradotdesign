@@ -12,20 +12,31 @@ test("editor HTML retains formatting and strips executable HTML, URLs and CSS", 
   assert.doesNotMatch(html, /alert|javascript|onerror|iframe|srcdoc|tracker/);
 });
 
-test("blog prose inherits theme colors through pasted spans, headings and links", () => {
+test("all editorial rich text inherits theme colors through pasted spans, headings and links", () => {
   const pasted =
     '<h2 id="intro" style="color:#000">Title</h2>' +
     '<p dir="ltr" style="text-align:center;background-color:#fff">' +
     '<span style="background-color: transparent; color: rgb(0, 0, 0); font-weight: 700;">Text</span>' +
     '<a href="/en" style="color:#123456"><span style="color:rgb(17, 85, 204)"><u>Link</u></span></a></p>';
-  const html = richText(pasted, { themeColors: true });
+  const html = richText(pasted);
   assert.equal(
     html,
     '<h2 id="intro">Title</h2><p dir="ltr" style="text-align:center">' +
       '<span style="font-weight:700">Text</span><a href="/en"><span><u>Link</u></span></a></p>'
   );
-  assert.match(richText(pasted), /background-color:#fff/);
-  assert.match(richText(pasted), /color:#123456/);
+});
+
+test("case study highlights and editor presets survive removal of pasted colors", () => {
+  const highlight = "text-white bg-black dark:text-black dark:bg-white";
+  const html = richText(
+    `<span class="${highlight}" style="color:#fff!important;background-color:#000">Project</span>` +
+      '<p class="ura-lead"><span class="ura-highlight" style="color:rgba(0,0,0,1);font-style:italic">Note</span></p>' +
+      '<table><tr><td bgcolor="#fff" style="background:#fff;width:50%"><font color="#000">Cell</font></td></tr></table>'
+  );
+  assert.ok(html.includes(`<span class="${highlight}">Project</span>`));
+  assert.match(html, /<p class="ura-lead"><span class="ura-highlight" style="font-style:italic">Note/);
+  assert.match(html, /<td style="width:50%">Cell<\/td>/);
+  assert.doesNotMatch(html, /color|background|#fff|#000/i);
 });
 
 test("uploaded service SVGs retain geometry but cannot execute code or load remote content", () => {

@@ -2,7 +2,7 @@ import sanitizeHtml from "sanitize-html";
 
 // Routine editors can write HTML through the API as well as the WYSIWYG UI.
 // Executable integrations have separate, explicitly privileged fields/blocks.
-export function richText(value: unknown, { themeColors = false } = {}): string {
+export function richText(value: unknown): string {
   if (typeof value !== "string") return "";
   return sanitizeHtml(value, {
     allowedTags: [
@@ -23,17 +23,14 @@ export function richText(value: unknown, { themeColors = false } = {}): string {
     },
     allowedSchemes: ["http", "https", "mailto", "tel"],
     allowProtocolRelative: false,
+    // Leave foreground and background colors to the site's Day/Night styles.
+    // Class-based editor presets such as ura-highlight work in both themes.
     allowedStyles: {
       "*": {
         "text-align": [/^(left|right|center|justify|start|end)$/],
         "font-weight": [/^(normal|bold|[1-9]00)$/],
         "font-style": [/^(normal|italic)$/],
         "text-decoration": [/^(none|underline|line-through)$/],
-        // Pasted foreground and background colors can defeat theme contrast.
-        ...(!themeColors && {
-          color: [/^#[\da-f]{3,8}$/i, /^rgba?\([\d\s,.%]+\)$/i],
-          "background-color": [/^#[\da-f]{3,8}$/i, /^rgba?\([\d\s,.%]+\)$/i],
-        }),
         width: [/^(auto|\d+(\.\d+)?(px|%|rem|em))$/],
         height: [/^(auto|\d+(\.\d+)?(px|%|rem|em))$/],
       },
