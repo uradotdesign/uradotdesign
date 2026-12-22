@@ -36,7 +36,13 @@ const total = computed(() => slots(model.layout));
 const remaining = computed(() => total.value - model.photos.length);
 const language = ref<"en" | "de">("en");
 const phone = ref(false);
-const night = ref(false);
+// Studio owns the theme. A manual Day/Night choice only affects the article preview.
+const studioDark = ref(document.body.classList.contains("dark"));
+const previewNight = ref<boolean>();
+const night = computed(() => previewNight.value ?? studioDark.value);
+const themeObserver = new MutationObserver(() => {
+  studioDark.value = document.body.classList.contains("dark");
+});
 const library = ref(false);
 const term = ref("");
 const page = ref(1);
@@ -164,6 +170,7 @@ function close() {
   if (!saving.value) emit("close");
 }
 onMounted(async () => {
+  themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
   dialog.value!.showModal();
   if (!model.photos.length) return;
   try {
@@ -179,7 +186,10 @@ onMounted(async () => {
     error.value = "Could not load file metadata. Saved settings are preserved.";
   }
 });
-onUnmounted(() => dialog.value?.close());
+onUnmounted(() => {
+  themeObserver.disconnect();
+  dialog.value?.close();
+});
 </script>
 
 <template>
@@ -192,7 +202,7 @@ onUnmounted(() => dialog.value?.close());
   >
     <header>
       <h2 id="ura-photo-title">Photo Mosaic</h2>
-      <button :disabled="saving" @click="close">Cancel</button>
+      <button class="cancel" :disabled="saving" @click="close">Cancel</button>
       <button class="primary" :disabled="!!remaining || saving" @click="save">
         {{ editing ? "Update" : "Insert" }} mosaic
       </button>
@@ -241,13 +251,14 @@ onUnmounted(() => dialog.value?.close());
           <button :disabled="selected === model.photos.length - 1" @click="move(selected, selected + 1)">
             Later →
           </button>
-          <button :disabled="saving" @click="remove(selected)">Remove</button>
+          <button class="remove" :disabled="saving" @click="remove(selected)">Remove</button>
         </div>
         <p v-if="remaining < 0" role="status">
           Remove {{ -remaining }} photos or select a larger layout. No files will be deleted.
         </p>
         <div v-if="remaining > 0" class="row">
           <button
+            :aria-expanded="library"
             :disabled="saving"
             @click="
               library = !library;
@@ -321,7 +332,7 @@ onUnmounted(() => dialog.value?.close());
             </select>
           </label>
         </div>
-        <label class="row"
+        <label class="row check"
           ><input type="checkbox" v-model="model.lightbox" /> Open photos in a lightbox</label
         >
         <div v-if="current" ref="selectionTools">
@@ -330,12 +341,14 @@ onUnmounted(() => dialog.value?.close());
           </h3>
           <label
             >Alt text ({{ language.toUpperCase() }})<input
+              type="text"
               v-model="current[altKey]"
               maxlength="360"
               :placeholder="assets[current.id]?.[altKey] || 'Describe this image'"
           /></label>
           <label
             >Caption ({{ language.toUpperCase() }})<input
+              type="text"
               v-model="current[captionKey]"
               maxlength="360"
               placeholder="Optional caption"
@@ -363,18 +376,35 @@ onUnmounted(() => dialog.value?.close());
           </button>
         </div>
       </aside>
-      <section>
+      <section aria-label="Website preview">
         <div class="row switches">
-          <button :aria-pressed="phone" @click="phone = !phone">{{ phone ? "Phone" : "Desktop" }}</button>
-          <button :aria-pressed="night" @click="night = !night">{{ night ? "Night" : "Day" }}</button>
-          <button
-            v-for="lang in ['en', 'de'] as const"
-            :key="lang"
-            :aria-pressed="language === lang"
-            @click="language = lang"
-          >
-            {{ lang.toUpperCase() }}
+          <button :title="phone ? 'Show desktop preview' : 'Show phone preview'" @click="phone = !phone">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path v-if="phone" d="M6 2h12v20H6zM10 18h4" />
+              <path v-else d="M2 4h20v13H2zM12 17v4M8 21h8" />
+            </svg>
+            {{ phone ? "Phone" : "Desktop" }}
           </button>
+          <button :title="night ? 'Show Day preview' : 'Show Night preview'" @click="previewNight = !night">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path v-if="night" d="M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z" />
+              <g v-else>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+              </g>
+            </svg>
+            {{ night ? "Night" : "Day" }}
+          </button>
+          <div class="languages" role="group" aria-label="Photo text language">
+            <button
+              v-for="lang in ['en', 'de'] as const"
+              :key="lang"
+              :aria-pressed="language === lang"
+              @click="language = lang"
+            >
+              {{ lang.toUpperCase() }}
+            </button>
+          </div>
         </div>
         <div class="sheet" :class="{ night, phone }">
           <div class="ura-mosaic" :class="model.width">
@@ -443,130 +473,406 @@ onUnmounted(() => dialog.value?.close());
   object-fit: cover;
   margin: 0;
 }
+/* Mounted on body outside Studio's Vue app. Use the same theme properties
+   as v-card, v-button and v-input, including when the active theme changes. */
 .ura-composer {
+  --pad: var(--theme--form--field--input--padding, 0.875rem);
+  --gap: var(--theme--form--column-gap, 1.75rem);
+  --radius: var(--theme--border-radius, 6px);
+  --stroke: var(--theme--border-width, 1px);
+  --line: var(--stroke) solid var(--theme--border-color);
+  --field: var(--theme--form--field--input--background, Canvas);
+  --surface: var(--theme--form--field--input--background-subdued, Canvas);
+  --focus: var(--focus-ring-width, 2px) solid var(--focus-ring-color, Highlight);
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(1180px, 96vw);
+  width: min(77rem, 96vw);
   max-width: none;
   height: 92dvh;
   max-height: none;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 0;
   overflow: hidden;
-  background: #fff;
-  color: #192535;
+  background: var(--surface);
+  color: var(--theme--foreground, CanvasText);
+  color-scheme: inherit;
   font: inherit;
-  line-height: 1.45;
-  --line: #d9dfe9;
-  --ink: #344cce;
+  line-height: 1.5;
 }
 .ura-composer[open] {
   display: flex;
   flex-direction: column;
 }
 .ura-composer::backdrop {
-  background: #07142699;
+  background: var(--overlay-color, rgb(0 0 0 / 60%));
 }
 .ura-composer * {
   box-sizing: border-box;
 }
 .ura-composer :is(header, .row) {
   display: flex;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 0.625rem;
   align-items: center;
-  margin: 10px 0;
 }
 .ura-composer header {
-  border-bottom: 1px solid var(--line);
-  padding: 0 16px 10px;
+  border-bottom: var(--line);
+  padding: var(--pad) var(--gap);
 }
 .ura-composer h2 {
-  font-size: 18px;
-  font-weight: 650;
-  margin-right: auto;
+  color: var(--theme--foreground-accent);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0 auto 0 0;
 }
 .ura-composer h3 {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 650;
-  margin: 17px 0 8px;
+  gap: var(--pad);
+  color: var(--theme--form--field--label--foreground);
+  font-size: 0.9375rem;
+  font-weight: var(--theme--form--field--label--font-weight, 600);
+  margin: var(--gap) 0 var(--pad);
 }
-.ura-composer h3:first-child {
+.ura-composer aside > h3:first-child {
   margin-top: 0;
 }
 .ura-composer :is(small, p) {
-  color: #556376;
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 0.8125rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
-.ura-composer :is(button, select, input:not([type="range"], [type="file"], [type="checkbox"])) {
-  font: inherit;
-  font-size: 13px;
-  color: #192535;
-  display: block;
-  background: white;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 7px 9px;
+.ura-composer p {
+  margin: var(--pad) 0 0;
 }
-.ura-composer button {
-  cursor: pointer;
-}
-.ura-composer :disabled {
-  opacity: 0.52;
-  cursor: default;
-}
-.ura-composer :focus-visible {
-  outline: 3px solid #546bfa;
-  outline-offset: 1px;
-}
-.ura-composer :is(input, select):not([type="checkbox"]) {
-  width: 100%;
-  margin-top: 3px;
-}
-.ura-composer :is(input[type="checkbox"], input[type="range"]) {
-  appearance: auto;
-  accent-color: var(--ink);
-}
-.ura-composer button:is(:hover, [aria-pressed="true"]) {
-  color: var(--ink);
-  background: #edf0ff;
-  border-color: var(--ink);
-}
-.ura-composer button.primary {
-  background: var(--ink);
-  color: white;
+.ura-composer [role="alert"] {
+  background: var(--theme--danger-background);
+  padding: var(--pad) var(--gap);
+  margin: 0;
+  border-inline-start: 4px solid var(--theme--danger);
 }
 .ura-composer main {
   min-height: 0;
   flex: 1;
   display: grid;
-  grid-template-columns: 360px minmax(0, 1fr);
+  grid-template-columns: min(27rem, 52%) minmax(0, 1fr);
 }
 .ura-composer aside,
 .ura-composer section {
-  padding: 18px;
+  min-width: 0;
+  padding: var(--gap);
   overflow: auto;
   overscroll-behavior: contain;
 }
+.ura-composer aside {
+  border-inline-end: var(--line);
+}
+.ura-composer aside .row {
+  margin-top: var(--pad);
+}
+.ura-composer :where(header, aside, .switches) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: var(--button-height-default, 2.5rem);
+  padding: 0 1rem;
+  border: var(--stroke) solid transparent;
+  border-radius: var(--radius);
+  background: var(--theme--background-normal);
+  color: var(--theme--foreground);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.4286;
+  cursor: pointer;
+  transition: background-color var(--fast, 0s), border-color var(--fast, 0s);
+}
+.ura-composer :where(header, aside, .switches) button:hover {
+  background: var(--theme--background-accent);
+}
+.ura-composer .cancel {
+  background: transparent;
+}
+.ura-composer .remove {
+  margin-inline-start: auto;
+  background: var(--theme--danger-background);
+  color: var(--theme--foreground-accent);
+}
+.ura-composer .remove:hover {
+  background: var(--theme--danger-accent);
+  color: var(--foreground-inverted);
+}
+.ura-composer button.primary,
+.ura-composer .languages button[aria-pressed="true"] {
+  background: var(--theme--primary);
+  color: var(--foreground-inverted);
+}
+.ura-composer button.primary:hover {
+  background: var(--theme--primary-accent);
+}
+.ura-composer button:disabled {
+  cursor: not-allowed;
+  color: var(--theme--foreground-subdued);
+  background: var(--theme--background-normal);
+}
+.ura-composer :focus-visible {
+  outline: var(--focus);
+  outline-offset: var(--focus-ring-offset, 2px);
+}
+.ura-composer label {
+  display: block;
+  min-width: 0;
+  color: var(--theme--form--field--label--foreground);
+  font-weight: var(--theme--form--field--label--font-weight, 600);
+}
+.ura-composer :is(select, input[type="search"], input[type="text"]) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: var(--theme--form--field--input--height, 3.375rem);
+  border: var(--stroke) solid var(--theme--form--field--input--border-color);
+  border-radius: var(--radius);
+  box-shadow: var(--theme--form--field--input--box-shadow);
+  padding: 0 var(--pad);
+  background: var(--field);
+  color: var(--theme--form--field--input--foreground);
+  font: inherit;
+  font-weight: 500;
+  appearance: none;
+}
+.ura-composer input::placeholder {
+  color: var(--theme--form--field--input--foreground-subdued);
+}
+.ura-composer :is(select, input[type="search"], input[type="text"]):hover {
+  border-color: var(--theme--form--field--input--border-color-hover);
+}
+.ura-composer :is(select, input[type="search"], input[type="text"]):focus {
+  outline: var(--focus-ring-width, 2px) solid var(--theme--form--field--input--focus-ring-color);
+  outline-offset: var(--focus-ring-offset-invert, -2px);
+}
+.ura-composer label :is(input:not([type="checkbox"]), select) {
+  margin-top: 0.375rem;
+}
+.ura-composer label:has(select) {
+  position: relative;
+}
+.ura-composer label:has(select)::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-inline-end: var(--pad);
+  bottom: calc(var(--theme--form--field--input--height, 3.375rem) / 2 - 2px);
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--theme--foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ura-composer select {
+  padding-inline-end: 2.25rem;
+  cursor: pointer;
+}
+.ura-composer :is(input[type="checkbox"], input[type="range"]) {
+  appearance: auto;
+  accent-color: var(--theme--primary);
+  cursor: pointer;
+}
+.ura-composer input[type="checkbox"] {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.ura-composer input[type="range"] {
+  width: 100%;
+}
+.ura-composer label.check {
+  display: flex;
+  gap: 0.4375rem;
+  color: var(--theme--foreground);
+  font-weight: 500;
+  cursor: pointer;
+}
+@media (forced-colors: none) {
+  .ura-composer .check input {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    flex-shrink: 0;
+    border: 2px solid var(--theme--foreground-subdued);
+    border-radius: 2px;
+    background: transparent;
+  }
+  .ura-composer .check:hover input,
+  .ura-composer .check input:checked {
+    border-color: var(--theme--primary);
+  }
+  .ura-composer .check input:checked {
+    background: var(--theme--primary);
+  }
+  .ura-composer .check input:checked::before {
+    content: "";
+    width: 6px;
+    height: 11px;
+    border: solid var(--foreground-inverted);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+}
+.ura-composer :is(label + label, label + .options, .options + button) {
+  margin-top: var(--pad);
+}
+.ura-composer .presets,
+.ura-composer .options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.ura-composer .options {
+  gap: var(--pad);
+}
+.ura-composer .options label {
+  margin: 0;
+}
+.ura-composer .presets button,
+.ura-composer .thumbs button {
+  background: var(--field);
+  border: var(--stroke) solid var(--theme--form--field--input--border-color);
+}
+.ura-composer .presets button {
+  justify-content: flex-start;
+  padding: 0.5rem;
+  min-height: 2.875rem;
+  text-align: start;
+  font-size: 0.8125rem;
+}
+.ura-composer .presets small {
+  margin-inline-start: auto;
+}
+.ura-composer :is(.presets, .thumbs) button:hover {
+  border-color: var(--theme--form--field--input--border-color-hover);
+}
+.ura-composer :is(.presets, .thumbs) button[aria-pressed="true"],
+.ura-composer aside button[aria-expanded="true"] {
+  background: var(--theme--primary-background);
+  border-color: var(--theme--primary);
+  box-shadow: inset 0 0 0 1px var(--theme--primary);
+  color: var(--theme--foreground-accent);
+}
+.ura-composer .mini {
+  width: 28px;
+  flex: none;
+  height: 21px;
+  gap: 2px;
+  --tile: 28%;
+}
+.ura-composer .mini > span {
+  background: currentColor;
+  border-radius: 1px;
+  opacity: 0.68;
+  min-height: 4px;
+}
+.ura-composer [aria-pressed="true"] .mini {
+  color: var(--theme--primary);
+}
+.ura-composer .mini.layout-staggered > span {
+  flex: 1;
+}
+.ura-composer input[type="file"][hidden] {
+  display: none;
+}
+.ura-composer .thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.ura-composer .thumbs button {
+  position: relative;
+  padding: 3px;
+  aspect-ratio: 1.18;
+  min-height: 0;
+  overflow: hidden;
+}
+.ura-composer .thumbs [draggable] {
+  cursor: grab;
+}
+.ura-composer .thumbs img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 3px);
+}
+.ura-composer .thumbs span {
+  position: absolute;
+  left: 0.375rem;
+  top: 0.375rem;
+  color: var(--theme--foreground-accent);
+  background: var(--field);
+  padding: 0 0.3125rem;
+  border-radius: calc(var(--radius) / 2);
+}
+.ura-composer .thumbs [aria-pressed="true"] span {
+  color: var(--foreground-inverted);
+  background: var(--theme--primary);
+}
+.ura-composer .library {
+  margin-top: var(--pad);
+  padding: var(--pad);
+  background: var(--theme--background);
+  border-radius: var(--radius);
+}
+.ura-composer .library form {
+  margin: 0 0 var(--pad);
+}
+.ura-composer .library input {
+  flex: 1;
+}
+.ura-composer .library .row {
+  justify-content: space-between;
+}
 .ura-composer section {
-  background: #eef1f6;
+  background: var(--theme--background);
 }
 .ura-composer .switches {
   justify-content: center;
-  margin: 0 0 15px;
+  margin: 0 0 var(--gap);
 }
+.ura-composer .switches button {
+  min-height: var(--button-height-sm, 2rem);
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+}
+.ura-composer .switches svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+.ura-composer .languages {
+  display: flex;
+}
+.ura-composer .languages button:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.ura-composer .languages button:last-child {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+/* Only the canvas represents the website's Day and Night backgrounds. */
 .ura-composer .sheet {
   margin: auto;
   padding: 6% 3%;
-  background: #fff;
-  color: #101622;
+  border-radius: var(--radius);
+  background: #fafafa;
+  color: #0d111b;
 }
 .ura-composer .night {
   background: #0d111b;
@@ -591,110 +897,66 @@ onUnmounted(() => dialog.value?.close());
 .ura-composer .sheet .ura-frame {
   border: 0;
   padding: 0;
+  min-height: 0;
   background: transparent;
+}
+.ura-composer .sheet button.ura-frame {
+  cursor: pointer;
 }
 .ura-composer .sheet .empty {
   display: grid;
   place-items: center;
-  background: #899dc038;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
-.ura-composer .presets,
-.ura-composer .options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.ura-composer .presets button {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 12px;
-  padding: 6px;
-}
-.ura-composer .presets small {
-  margin-left: auto;
-}
-.ura-composer .mini {
-  width: 28px;
-  flex: none;
-  height: 21px;
-  gap: 2px;
-  --tile: 28%;
-}
-.ura-composer .mini > span {
-  background: currentColor;
-  border-radius: 1px;
-  opacity: 0.68;
-  min-height: 4px;
-}
-.ura-composer .mini.layout-staggered > span {
-  flex: 1;
-}
-.ura-composer input[type="file"][hidden] {
-  display: none;
-}
-.ura-composer label {
-  display: block;
-  margin: 6px 0;
-  font-size: 13px;
-}
-.ura-composer .thumbs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-}
-.ura-composer .thumbs button {
-  position: relative;
-  padding: 2px;
-  aspect-ratio: 1.18;
-  overflow: hidden;
-}
-.ura-composer .thumbs img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.ura-composer .thumbs span {
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  color: white;
-  background: #111c;
-  padding: 0 5px;
-  border-radius: 4px;
-}
-.ura-composer .thumbs [aria-pressed="true"] {
-  outline: 2px solid var(--ink);
-}
-.ura-composer p {
-  margin: 8px 0;
-}
-.ura-composer [role="alert"] {
-  color: #942313;
-  margin: 0 18px 6px;
-}
-.ura-composer .library {
-  padding: 4px 8px;
-  background: #f4f6fb;
-  border-radius: 6px;
-}
-@media (max-width: 760px) {
+@media (max-width: 52rem) {
+  .ura-composer {
+    --gap: var(--pad);
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
   .ura-composer main {
     display: flex;
     flex-direction: column;
   }
   .ura-composer aside {
     flex: 1;
+    border: 0;
   }
   .ura-composer section {
     order: -1;
     max-height: 34dvh;
-    padding: 8px;
+    border-bottom: var(--line);
   }
   .ura-composer header h2 {
-    font-size: 14px;
+    font-size: 1rem;
+  }
+  .ura-composer button {
+    padding-inline: 0.625rem;
+  }
+}
+@media (max-width: 26rem) {
+  .ura-composer :is(header, .row) {
+    gap: 0.375rem;
+  }
+  .ura-composer :is(header, .row) button {
+    font-size: 0.8125rem;
+    padding-inline: 0.5rem;
+  }
+  .ura-composer .presets button {
+    font-size: 0.75rem;
+    gap: 0.375rem;
+  }
+}
+@media (max-width: 22rem) {
+  .ura-composer .presets small {
+    display: none;
+  }
+  .ura-composer header h2 {
+    width: 100%;
+  }
+  .ura-composer header {
+    justify-content: flex-end;
   }
 }
 </style>
