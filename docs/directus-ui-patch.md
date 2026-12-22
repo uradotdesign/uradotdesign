@@ -1,6 +1,16 @@
-# Directus picker correction and extension toolchain
+# Directus Studio patches and extension toolchain
 
-The Compose services build `ura-directus:12.7.0-ura.1` from the official Directus 12.7.0 image. Its API, database migrations and permissions are unchanged. The only Studio logic change makes the native page builder's **Create New** menu use the collection list that Directus already filters by create permission. **Add Existing** and the displayed blocks keep their original behavior.
+The Compose services build `ura-directus:12.7.0-ura.2` from the official Directus 12.7.0 image. Its API, database migrations and permissions are unchanged. The native page builder's **Create New** menu uses the collection list that Directus already filters by create permission. **Add Existing** and the displayed blocks keep their original behavior.
+
+The visual HTML editor strips inline text and background colors from clipboard
+HTML. ProseMirror handles normal paste, while Studio reads the clipboard
+separately for its comparison dialog and toolbar. The patch checks the editor
+bundle hash and all three insertion points. It leaves raw HTML editing, plain
+text and saved records alone. Website sanitization remains independent.
+
+PR builds test the compiled image offline with Chrome. To repeat locally, run
+`node scripts/verify-studio-paste.mjs <patched-dist-assets-directory>` with
+Playwright Chromium installed. The test exposes private helpers in memory only.
 
 ## Why a local image is needed
 
@@ -14,7 +24,10 @@ updates imports and HTML together so cached modules cannot mix with new ones.
 CI verifies the entry-to-router link, both picker lists and the five shared
 extension dependencies using the real API resolver.
 
-When upgrading Directus, check whether the upstream loop is fixed. If so, remove this patch and return Compose to the official image. Otherwise review the new source and build before updating checksums; never simply weaken the guard. An already open Studio tab should be reloaded after deployment.
+When upgrading Directus, review the picker and paste behavior independently.
+Remove each override once upstream handles it. Review the source and built
+assets before updating checksums and refresh chunk URLs for each patch revision.
+Reload open Studio tabs after deployment.
 
 ## Extension dependency compatibility
 
