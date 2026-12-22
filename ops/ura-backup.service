@@ -5,7 +5,7 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/ura-backup
+ExecStart=/usr/local/sbin/ura-backup --daily
 TimeoutStartSec=30min
 Nice=15
 IOSchedulingClass=idle

@@ -17,9 +17,9 @@ try:
         failures.append('Redis has rejected writes due to memory pressure since startup')
 except (subprocess.SubprocessError, KeyError, ValueError):
     failures.append('Redis statistics unavailable')
-for marker, max_age in [('last-success', 27 * 3600), ('last-restore-success', 27 * 3600)]:
+for marker in ('last-success', 'last-restore-success', 'last-flow-retention'):
     try:
-        if time.time() - int(pathlib.Path('/var/backups/ura', marker).read_text()) > max_age:
+        if not 0 <= time.time() - int(pathlib.Path('/var/backups/ura', marker).read_text()) <= 27 * 3600:
             failures.append(marker + ' is overdue')
     except (OSError, ValueError):
         failures.append(marker + ' is missing')
