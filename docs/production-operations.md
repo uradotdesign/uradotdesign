@@ -27,8 +27,21 @@ minutes and falls back to short-lived URLs if it cannot read the index.
 Run `docker exec -i directus_cms node --input-type=module - < scripts/tune-editor-flows.mjs`
 for existing installations. It keeps the publish schedule, status, operations
 and other flows intact. Test scheduled publishing on an isolated restore with
-outbound email disabled. Keep existing history until a retention period for
-editorial, legal and troubleshooting needs has been agreed.
+outbound email disabled.
+
+## Flow history
+
+Install the backup script, service and health check together. Reload systemd
+and start `ura-backup.service` to initialize the daily retention marker.
+The daily job takes a verified encrypted backup before expiring Directus
+flow executions older than 45 days in UTC. It keeps configuration changes,
+editorial revisions and versioned or nested records. Manual backups, deploys
+and `--verify` do not run retention. The existing 14-archive rotation applies
+independently, so earlier snapshots can contain expired history.
+
+Check `journalctl -u ura-backup.service` for the deleted row count and any
+errors. Production health checks alert if the last successful cleanup is
+over 27 hours old. Regular PostgreSQL autovacuum can reuse freed space.
 
 Keep the private network limited to this stack. Provision a random URL-safe
 `REDIS_PASSWORD` and matching `REDIS_URL` in the root-only environment file.

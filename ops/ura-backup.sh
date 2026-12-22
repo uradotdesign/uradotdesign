@@ -131,3 +131,43 @@ if [ "${1:-}" != --verify ]; then
 fi
 date -u +%s > "$root/last-restore-success"
 echo 'Ura backup and isolated restore checks passed.'
+
+if [ "${1:-}" = --daily ]; then
+  # Only the daily timer opts in, after a verified backup and under both locks.
+  docker exec -i directus_postgres sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'FLOW_RETENTION'
+BEGIN;
+SET LOCAL lock_timeout = '2s';
+SET LOCAL statement_timeout = '90s';
+SET LOCAL TIME ZONE 'UTC';
+-- Directus links execution details through the activity FK. Fail closed if
+-- an upgrade changes the cascade relied on by this maintenance operation.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_constraint c
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attname = 'activity'
+    WHERE c.conrelid = 'public.directus_revisions'::regclass
+      AND c.confrelid = 'public.directus_activity'::regclass
+      AND c.conkey = ARRAY[a.attnum] AND c.confdeltype = 'c' AND c.convalidated
+  ) THEN
+    RAISE EXCEPTION 'Expected the Directus revision activity cascade';
+  END IF;
+END $$;
+
+-- The scheduler can also record an activity without a revision. Preserve all
+-- configuration edits and skip unexpected mixed, nested or versioned history.
+DELETE FROM public.directus_activity a
+WHERE a.action = 'run' AND a.collection = 'directus_flows'
+  AND a.timestamp < now() - interval '45 days'
+  AND NOT EXISTS (
+    SELECT FROM public.directus_revisions r
+    WHERE r.activity = a.id AND (
+      r.collection IS DISTINCT FROM a.collection OR r.item IS DISTINCT FROM a.item
+      OR r.version IS NOT NULL OR r.parent IS NOT NULL
+      OR EXISTS (SELECT FROM public.directus_revisions child WHERE child.parent = r.id)
+    )
+  );
+COMMIT;
+FLOW_RETENTION
+  date -u +%s > "$root/last-flow-retention"
+fi
