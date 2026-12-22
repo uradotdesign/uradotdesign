@@ -1,5 +1,6 @@
 ---
-import { richText, svgIcon } from '../../lib/rich-text';
+import RichText from '../RichText.astro';
+import { svgIcon } from '../../lib/rich-text';
 import { getServices, getAssetUrl } from "../../lib/directus";
 import { getCurrentLanguage, getLocalizedField } from "../../lib/i18n";
 import { getUI } from "../../lib/translations";
@@ -249,10 +250,9 @@ const allServices = await Promise.all(
         <!-- Extended Description -->
         {
           currentService.extendedDescription && (
-            <div
-              class="text-2xl sm:text-end text-start leading-tight mb-8 lg:mb-0"
-              set:html={richText(currentService.extendedDescription)}
-            />
+            <div class="text-2xl sm:text-end text-start leading-tight mb-8 lg:mb-0">
+              <RichText value={currentService.extendedDescription} />
+            </div>
           )
         }
 

@@ -2,7 +2,7 @@
 import { sharedMedia } from "../../../lib/shared-media";
 import { localizedSeo } from '../../../lib/seo';
 import { mediaAlt, placementAlt } from "../../../lib/media";
-import { richText } from '../../../lib/rich-text';
+import RichText from '../../../components/RichText.astro';
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import {
   getCaseStudies,
@@ -369,10 +369,9 @@ const workBreadcrumbJsonLd = {
                     return (
                       <div class="flex flex-col gap-8">
                         {content && (
-                          <div
-                            class="prose dark:prose-invert max-w-none prose-p:text-lg prose-p:leading-relaxed prose-headings:font-display prose-img:my-0 w-full"
-                            set:html={richText(content)}
-                          />
+                          <div class="prose dark:prose-invert max-w-none prose-p:text-lg prose-p:leading-relaxed prose-headings:font-display prose-img:my-0 w-full">
+                            <RichText value={content} />
+                          </div>
                         )}
                         {images.map((img: any) => (
                           <ThemeResponsiveImage

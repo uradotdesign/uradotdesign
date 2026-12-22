@@ -1,5 +1,5 @@
 ---
-import { richText } from '../../lib/rich-text';
+import RichText from '../RichText.astro';
 import { getAssetUrl, getAssetMeta } from '../../lib/directus';
 import { getLocalizedField, type Language } from '../../lib/i18n';
 import ThemeResponsiveImage from '../ThemeResponsiveImage.astro';
@@ -53,10 +53,9 @@ const mediaLeft = data.media_side === 'left';
         }
         {
           body && (
-            <div
-              class="block-prose prose dark:prose-invert prose-lg max-w-none prose-p:font-serif"
-              set:html={richText(body)}
-            />
+            <div class="block-prose prose dark:prose-invert prose-lg max-w-none prose-p:font-serif">
+              <RichText value={body} />
+            </div>
           )
         }
         {

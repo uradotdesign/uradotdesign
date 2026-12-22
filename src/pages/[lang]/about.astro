@@ -1,6 +1,6 @@
 ---
 import { mediaAlt, mediaInfo } from '../../lib/media';
-import { richText } from '../../lib/rich-text';
+import RichText from '../../components/RichText.astro';
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ValuesAccordion from "../../components/sections/ValuesAccordion.astro";
 import Certifications from "../../components/sections/Certifications.astro";
@@ -198,10 +198,9 @@ const valuesImageDark = valuesImageDarkId
 
           <!-- Right Column -->
           <div>
-            <div
-              class="text-base sm:text-lg leading-relaxed"
-              set:html={richText(sectionText)}
-            />
+            <div class="text-base sm:text-lg leading-relaxed">
+              <RichText value={sectionText} />
+            </div>
           </div>
         </div>
       </div>

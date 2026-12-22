@@ -1,0 +1,20 @@
+---
+import { getCurrentLanguage } from "../lib/i18n";
+import { mosaicContent } from "../lib/mosaic-content";
+import PhotoMosaic from "./PhotoMosaic.astro";
+
+interface Props {
+  value: unknown;
+  expand?: boolean;
+}
+const { value, expand = false } = Astro.props;
+const language = getCurrentLanguage(Astro.url);
+---
+
+{mosaicContent(value).map((part) =>
+  typeof part === "string" ? (
+    <Fragment set:html={part} />
+  ) : (
+    <PhotoMosaic model={part} lang={language} expand={expand} />
+  )
+)}

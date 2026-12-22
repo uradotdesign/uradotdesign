@@ -85,13 +85,16 @@ jobs:
             -C /directus/node_modules/.pnpm/@directus+app@file+app/node_modules/@directus/app/dist \
             -cf - assets | tar -xf - -C "$RUNNER_TEMP/studio"
           node scripts/verify-studio-paste.mjs "$RUNNER_TEMP/studio/assets" chrome
+          node scripts/verify-mosaic.mjs "$RUNNER_TEMP/studio/assets" chrome
           docker build --build-arg RELEASE_ID="$GITHUB_SHA" -t "ura-astro:$GITHUB_SHA" .
           docker run --rm --network none "ura-astro:$GITHUB_SHA" node --check dist/server/entry.mjs
 
       # The PR Docker build already runs the Astro and CSS checks.
       - name: Check Astro and CSS before promotion
         if: github.event_name == 'push'
-        run: npm run build
+        run: |
+          npm run build
+          node scripts/verify-mosaic-site.mjs chrome
         env:
           DIRECTUS_URL: http://localhost:8055
           PUBLIC_DIRECTUS_URL: http://localhost:8055

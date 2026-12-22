@@ -1,6 +1,6 @@
 ---
 import { localizedSeo } from '../../lib/seo';
-import { richText } from '../../lib/rich-text';
+import RichText from '../../components/RichText.astro';
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import ServiceHero from "../../components/services/ServiceHero.astro";
 import ServiceSteps from "../../components/services/ServiceSteps.astro";
@@ -296,10 +296,9 @@ const pageJsonLd = {
           currentService.longDescription && (
             <section class="relative py-20 lg:py-32 px-6 sm:px-8 lg:px-12 xl:px-16">
               <div class="max-w-4xl mx-auto">
-                <div
-                  class="prose prose-lg prose-gray dark:prose-invert max-w-none"
-                  set:html={richText(currentService.longDescription)}
-                />
+                <div class="prose prose-lg prose-gray dark:prose-invert max-w-none">
+                  <RichText value={currentService.longDescription} />
+                </div>
               </div>
             </section>
           )
@@ -346,10 +345,9 @@ const pageJsonLd = {
             <h1 class="font-display text-5xl sm:text-7xl lg:text-8xl mb-12 pb-8 border-b border-[var(--color-border)]">
               {pageContent.title}
             </h1>
-            <div
-              class="prose dark:prose-invert prose-lg max-w-2xl mx-auto prose-headings:font-display prose-headings:font-normal prose-p:font-serif prose-img:rounded-none prose-img:w-full"
-              set:html={richText(pageContent.content)}
-            />
+            <div class="prose dark:prose-invert prose-lg max-w-2xl mx-auto prose-headings:font-display prose-headings:font-normal prose-p:font-serif prose-img:rounded-none prose-img:w-full">
+              <RichText value={pageContent.content} expand />
+            </div>
           </div>
         </article>
       )}
