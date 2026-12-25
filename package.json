@@ -35,15 +35,15 @@
     "directus:review-upgrade": "node scripts/review-directus-upgrade.mjs"
   },
   "dependencies": {
-    "@astrojs/node": "^11.2.1",
+    "@astrojs/node": "^11.2.2",
     "@directus/sdk": "^27.2.0",
     "@resvg/resvg-wasm": "^2.6.2",
-    "astro": "^7.5.2",
+    "astro": "^7.5.3",
     "htmlparser2": "^12.0.0",
     "ioredis": "^6.2.0",
     "lottie-web": "^5.13.0",
     "sanitize-html": "^2.19.0",
-    "satori": "^0.33.5",
+    "satori": "^0.67.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -57,12 +57,12 @@
     "axe-core": "4.14.1",
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "overrides": {
     "postcss-selector-parser": "^7.1.6",
